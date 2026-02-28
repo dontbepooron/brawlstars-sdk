@@ -1,0 +1,4 @@
+
+> @dontbepooronbrawlstarsbrawlstars-sdk@0.3.0 typecheck
+> tsc -p tsconfigbrawlstars-sdkon --noEmit && tsc -p tsconfig.vitestbrawlstars-sdkon --noEmit
+

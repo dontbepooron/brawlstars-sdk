@@ -1,0 +1,18 @@
+{
+  "missingInTs": [],
+  "extraInTs": [],
+  "matched": [
+    "Brawler",
+    "Club",
+    "ClubRanking",
+    "Player",
+    "PlayerRanking"
+  ],
+  "errors": [],
+  "warnings": [
+    "API verification fallback: requested doc \"/home/dontbepooron/Brawlapi/api-spec.txt\" was not found, using \"tests/fixtures/api-spec.fixture.txt\"."
+  ],
+  "skipped": false,
+  "docPath": "tests/fixtures/api-spec.fixture.txt",
+  "divergenceCount": 0
+}

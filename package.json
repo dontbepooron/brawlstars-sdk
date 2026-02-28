@@ -1,0 +1,74 @@
+{
+  "name": "brawlstars-sdk",
+  "version": "0.3.1",
+  "description": "Production-ready TypeScript wrapper for the Brawl Stars API.",
+  "license": "MIT",
+  "author": "",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./types": {
+      "types": "./types/index.d.ts",
+      "default": "./types/index.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "dist",
+    "types",
+    "README.md",
+    "CHANGES.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "discover:api": "node scripts/discover-api.mjs \"./api-spec.txt\" docs/API_DISCOVERY.md",
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.vitest.json --noEmit",
+    "lint": "eslint . --ext .ts,.mts",
+    "test": "vitest run",
+    "test:integration": "vitest run tests/integration.nock.test.ts tests/integration.live.test.ts",
+    "test:coverage": "vitest run --coverage",
+    "test:consumer": "vitest run tests/consumer.test.ts",
+    "test:watch": "vitest",
+    "bench:local": "node benchmarks/local-bench.mjs",
+    "bench:smoke": "node benchmarks/local-bench.mjs --smoke",
+    "pack:check": "mkdir -p reports && npm_config_cache=.npm-cache npm pack --dry-run --json | tee reports/pack-check.json | node scripts/validate-pack-json.mjs",
+    "verify:api": "node scripts/verify-api.mjs --all-models",
+    "verify:api:optional": "node scripts/verify-api.mjs --all-models --skip-missing-doc",
+    "verify:api:report": "node scripts/verify-api.mjs --all-models --doc \"./api-spec.txt\" --output reports/verify-api.json",
+    "audit:prod": "npm audit --omit=dev",
+    "audit:report": "mkdir -p reports && (npm audit --omit=dev --json > reports/audit.json || true)",
+    "audit:fix": "npm audit fix --omit=dev",
+    "scan:secrets": "bash scripts/scan-secrets.sh",
+    "report:test-summary": "mkdir -p reports && { npm test; npm run test:integration; } | tee reports/test-summary.txt",
+    "prepublish:verify": "npm run lint && npm run typecheck && npm run scan:secrets && npm run test && npm run test:integration && npm run verify:api:optional -- \"./api-spec.txt\" && npm run build && npm run pack:check && npm run audit:prod",
+    "prepublishOnly": "npm run prepublish:verify",
+    "format": "prettier --write .",
+    "clean": "rm -rf dist coverage",
+    "validate": "npm run lint && npm run typecheck && npm run scan:secrets && npm run test && npm run test:integration && npm run test:coverage && npm run verify:api -- \"./api-spec.txt\" && npm run build && npm run test:consumer && npm run pack:check"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.24",
+    "@typescript-eslint/eslint-plugin": "^8.46.4",
+    "@typescript-eslint/parser": "^8.46.4",
+    "@vitest/coverage-v8": "^3.2.4",
+    "eslint": "^9.39.3",
+    "nock": "^14.0.5",
+    "prettier": "^3.6.2",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
