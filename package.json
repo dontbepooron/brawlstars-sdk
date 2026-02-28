@@ -47,6 +47,9 @@
     "pack:check": "npm_config_cache=.npm-cache npm pack --dry-run --json | node scripts/validate-pack-json.mjs",
     "verify:api": "node scripts/verify-api.mjs",
     "audit:prod": "npm audit --omit=dev",
+    "audit:fix": "npm audit fix --omit=dev",
+    "prepublish:verify": "npm run lint && npm run typecheck && npm run test && npm run test:integration && npm run verify:api && npm run build && npm run pack:check",
+    "prepublishOnly": "npm run prepublish:verify",
     "format": "prettier --write .",
     "clean": "rm -rf dist coverage",
     "validate": "npm run lint && npm run typecheck && npm run test && npm run test:integration && npm run test:coverage && npm run verify:api && npm run build && npm run test:consumer && npm run pack:check"

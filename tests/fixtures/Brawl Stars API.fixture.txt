@@ -1,0 +1,59 @@
+Player{
+tag string
+name string
+nameColor string
+icon object
+club object
+trophies int
+highestTrophies int
+totalPrestigeLevel int
+expLevel int
+expPoints int
+soloVictories int
+duoVictories int
+bestRoboRumbleTime int
+bestTimeAsBigBrawler int
+isQualifiedFromChampionshipChallenge boolean
+brawlers array
+3vs3Victories int
+}
+
+Club{
+tag string
+name string
+description string
+trophies int
+requiredTrophies int
+members array
+type string
+badgeId int
+isFamilyFriendly boolean
+}
+
+Brawler{
+id int
+name string
+gadgets array
+starPowers array
+hyperCharges array
+gears array
+}
+
+ClubRanking{
+tag string
+name string
+trophies int
+rank int
+memberCount int
+badgeId int
+}
+
+PlayerRanking{
+tag string
+name string
+nameColor string
+rank int
+trophies int
+icon object
+club object
+}

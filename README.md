@@ -12,7 +12,7 @@ npm install @dontbepooron/brawlstars-client
 
 ```ts
 import { BrawlStarsClient } from "@dontbepooron/brawlstars-client";
-const client = new BrawlStarsClient({ token: process.env.BRAWL_STARS_TOKEN! });
+const client = new BrawlStarsClient({ token: process.env.BRAWLSTARS_TOKEN! });
 const player = await client.players.get("#2ABC");
 ```
 
@@ -21,7 +21,7 @@ const player = await client.players.get("#2ABC");
 ```ts
 import { BrawlStarsClient } from "@dontbepooron/brawlstars-client";
 
-const client = new BrawlStarsClient({ token: process.env.BRAWL_STARS_TOKEN! });
+const client = new BrawlStarsClient({ token: process.env.BRAWLSTARS_TOKEN! });
 
 const player = await client.players.get("#2ABC");
 const club = await client.clubs.get("#2XYZ");
@@ -56,6 +56,7 @@ new BrawlStarsClient({
   concurrencyLimit?: number,
   cache?: boolean | CacheOptions,
   validation?: "off" | "warn" | "strict",
+  logger?: { warn: (...args: unknown[]) => void; error?: (...args: unknown[]) => void; info?: (...args: unknown[]) => void },
   hooks?: ClientHooks,
   observability?: ObservabilityOptions,
   fetch?: typeof fetch,
@@ -65,7 +66,7 @@ new BrawlStarsClient({
 ### Validation Modes
 
 - `off`: no runtime validation (fastest)
-- `warn` (default): validates responses; on mismatch logs warning and returns raw payload
+- `warn` (default): validates responses; on mismatch calls `logger.warn` and returns raw payload
 - `strict`: validates responses and throws `ResponseValidationError` on mismatch
 
 Per-request overrides:
@@ -146,9 +147,17 @@ npm run test:coverage
 npm run verify:api
 npm run build
 npm run pack:check
+npm run prepublish:verify
 ```
 
 `verify:api` compares key TypeScript models against the provided API reference file (`Brawl Stars API.txt`).
+You can provide a custom document path:
+
+```bash
+npm run verify:api -- --doc ./Brawl\ Stars\ API.txt
+# or positional:
+npm run verify:api -- ./Brawl\ Stars\ API.txt
+```
 
 ## CI
 
@@ -159,6 +168,8 @@ GitHub Actions runs:
 - integration tests (mocked)
 - coverage
 - build
+
+`tests/integration.live.test.ts` is optional and only runs when `BRAWLSTARS_TOKEN` is set.
 
 ## Contributing
 

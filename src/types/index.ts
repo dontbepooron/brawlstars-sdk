@@ -43,6 +43,7 @@ export type {
   BeforeRequestContext,
   BrawlStarsClientOptions,
   CacheOptions,
+  ClientLogger,
   ClientHooks,
   EndpointCachePolicy,
   EndpointName,

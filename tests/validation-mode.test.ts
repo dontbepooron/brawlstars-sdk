@@ -18,24 +18,20 @@ describe("validation mode", () => {
   });
 
   it("warns and returns raw payload when validation is warn", async () => {
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = vi.fn();
+    const client = new BrawlStarsClient({
+      token: "token",
+      validation: "warn",
+      retries: 1,
+      fetch: async () => jsonResponse({ invalid: true }),
+      logger: { warn },
+    });
 
-    try {
-      const client = new BrawlStarsClient({
-        token: "token",
-        validation: "warn",
-        retries: 1,
-        fetch: async () => jsonResponse({ invalid: true }),
-      });
+    const player = await client.players.get("#PLAYER");
 
-      const player = await client.players.get("#PLAYER");
-
-      expect(player).toEqual({ invalid: true });
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy.mock.calls[0]?.[0]).toContain("response validation warning");
-    } finally {
-      warnSpy.mockRestore();
-    }
+    expect(player).toEqual({ invalid: true });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0] ?? "")).toContain("response validation warning");
   });
 
   it("throws ResponseValidationError when validation is strict", async () => {

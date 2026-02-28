@@ -22,9 +22,13 @@ Please report vulnerabilities privately by opening a private security advisory i
 - Rotate tokens periodically.
 - Restrict token scope in the Brawl Stars developer portal.
 - Do not commit example tokens or credentials in source control.
+- Run local secret scans before pushing:
+  - `rg -n --ignore-case \"(api[_-]?key|token|secret|bearer\\s+[a-z0-9_-]{20,})\" .`
+  - replace real values with fixtures in tests and docs.
 
 ## Dependency Hygiene
 
 - Runtime dependencies are intentionally kept at zero.
 - Run `npm run audit:prod` regularly.
+- Use `npm run audit:fix` for non-breaking automated remediation.
 - Dependabot configuration is provided to keep toolchain dependencies updated.

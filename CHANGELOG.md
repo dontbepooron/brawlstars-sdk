@@ -16,10 +16,12 @@ All notable changes to this project are documented in this file.
 ### Changed
 
 - Strict validation now throws `ResponseValidationError` with `expectedSchema` and `actualPayload`.
+- Validation `warn` mode now uses configurable `logger.warn`.
 - Error metadata now includes `headers`, `retryAfter` (seconds), and `request` metadata.
 - Retry logic now consumes normalized `Retry-After` and `x-ratelimit-*` header variants.
-- Cache key generation now uses stable URL/query + whitelisted headers only.
+- Cache key generation now uses stable `method|path|sortedQuery|whitelistedHeaders|body`.
 - CI now runs integration tests in addition to unit tests.
+- CI and release workflows now use `npm ci`.
 
 ## [0.2.0] - 2026-02-28
 

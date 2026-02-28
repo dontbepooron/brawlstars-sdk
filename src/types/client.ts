@@ -33,6 +33,15 @@ export type RetryJitter = "full" | "none";
 export type ValidationMode = "off" | "warn" | "strict";
 
 /**
+ * Logger used by the SDK for runtime warnings and diagnostics.
+ */
+export interface ClientLogger {
+  warn: (...messages: ReadonlyArray<unknown>) => void;
+  error?: (...messages: ReadonlyArray<unknown>) => void;
+  info?: (...messages: ReadonlyArray<unknown>) => void;
+}
+
+/**
  * Retry strategy options.
  */
 export interface RetryOptions {
@@ -153,6 +162,7 @@ export interface BrawlStarsClientOptions {
   hooks?: ClientHooks | undefined;
   observability?: ObservabilityOptions | undefined;
   fetch?: typeof fetch | undefined;
+  logger?: ClientLogger | undefined;
 }
 
 /**

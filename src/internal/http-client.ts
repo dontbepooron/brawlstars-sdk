@@ -17,6 +17,7 @@ import type {
   RequestOptions,
   RetryOptions,
   ValidationMode,
+  ClientLogger,
 } from "../types/client.js";
 import { createRequestSignal } from "../utils/abort.js";
 import { createCacheKey } from "../utils/cache-key.js";
@@ -67,6 +68,7 @@ export class HttpClient {
   private readonly timeoutMs: number;
   private readonly retryOptions: RetryOptions;
   private readonly validationMode: ValidationMode;
+  private readonly logger: ClientLogger;
   private readonly defaultHeaders: Headers;
   private readonly hooks: NormalizedHooks;
   private readonly observability: ObservabilityDispatcher;
@@ -94,6 +96,7 @@ export class HttpClient {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.retryOptions = resolveRetryOptions(options.retries);
     this.validationMode = this.resolveValidationMode(options.validation, options.validateResponses);
+    this.logger = options.logger ?? console;
     this.defaultHeaders = new Headers({
       Authorization: `Bearer ${token}`,
       Accept: "application/json",
@@ -265,7 +268,7 @@ export class HttpClient {
             if (validationMode === "off") {
               parsed = payload as TResponse;
             } else if (validationMode === "warn") {
-              console.warn(
+              this.logger.warn(
                 `[brawlstars-client] response validation warning (${config.endpoint}): ${(error as Error).message}`,
               );
               parsed = payload as TResponse;

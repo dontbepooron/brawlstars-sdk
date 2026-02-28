@@ -92,11 +92,12 @@ export function verifyApi({
   warnOnly = false,
   explicitDocPath,
 } = {}) {
-  const docCandidates = [
-    explicitDocPath,
-    path.resolve(cwd, "Brawl Stars API.txt"),
-    path.resolve(cwd, "../Brawl Stars API.txt"),
-  ].filter((value) => typeof value === "string");
+  const docCandidates = explicitDocPath
+    ? [path.resolve(cwd, explicitDocPath)]
+    : [
+      path.resolve(cwd, "Brawl Stars API.txt"),
+      path.resolve(cwd, "../Brawl Stars API.txt"),
+    ];
 
   const docPath = docCandidates.find((candidate) => fs.existsSync(candidate));
   if (!docPath) {
@@ -159,7 +160,9 @@ export function verifyApi({
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const warnOnly = process.argv.includes("--warn");
   const docArgIndex = process.argv.indexOf("--doc");
-  const explicitDocPath = docArgIndex >= 0 ? process.argv[docArgIndex + 1] : undefined;
+  const explicitDocPathFromFlag = docArgIndex >= 0 ? process.argv[docArgIndex + 1] : undefined;
+  const positionalArg = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
+  const explicitDocPath = explicitDocPathFromFlag ?? positionalArg;
   const result = verifyApi({
     warnOnly,
     explicitDocPath,
