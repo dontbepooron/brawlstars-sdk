@@ -3,8 +3,8 @@ import {
   ClientError,
   NetworkError,
   RateLimitError,
+  ResponseValidationError,
   TimeoutError,
-  ValidationError,
 } from "../errors/api-errors.js";
 import { ObservabilityDispatcher } from "../observability/dispatcher.js";
 import type { EndpointParser } from "./response-parsers.js";
@@ -16,16 +16,18 @@ import type {
   RequestCacheOptions,
   RequestOptions,
   RetryOptions,
+  ValidationMode,
 } from "../types/client.js";
 import { createRequestSignal } from "../utils/abort.js";
+import { createCacheKey } from "../utils/cache-key.js";
 import { mergeHeaders, toSafeHeaderObject } from "../utils/headers.js";
 import { mergeHooks, normalizeHooks, type NormalizedHooks } from "../utils/hooks.js";
 import { LruTtlCache } from "../utils/lru-cache.js";
 import {
+  extractRetryAfterSeconds,
   isRateLimitExhausted,
   parseRateLimitDelayMs,
   parseRateLimitScope,
-  parseRetryAfterMs,
 } from "../utils/rate-limit.js";
 import { computeRetryDelayMs, isRetryableStatus, resolveRetryOptions } from "../utils/retry.js";
 import { Semaphore } from "../utils/semaphore.js";
@@ -64,7 +66,7 @@ export class HttpClient {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly retryOptions: RetryOptions;
-  private readonly validateResponses: boolean;
+  private readonly validationMode: ValidationMode;
   private readonly defaultHeaders: Headers;
   private readonly hooks: NormalizedHooks;
   private readonly observability: ObservabilityDispatcher;
@@ -91,7 +93,7 @@ export class HttpClient {
     this.baseUrl = (options.baseUrl ?? "https://api.brawlstars.com/v1").replace(/\/+$/u, "");
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.retryOptions = resolveRetryOptions(options.retries);
-    this.validateResponses = options.validateResponses ?? true;
+    this.validationMode = this.resolveValidationMode(options.validation, options.validateResponses);
     this.defaultHeaders = new Headers({
       Authorization: `Bearer ${token}`,
       Accept: "application/json",
@@ -161,17 +163,26 @@ export class HttpClient {
   ): Promise<TResponse> {
     const retryOptions = resolveRetryOptions(config.options?.retries ?? this.retryOptions);
     const timeoutMs = config.options?.timeoutMs ?? this.timeoutMs;
-    const validateResponses = config.options?.validateResponse ?? this.validateResponses;
+    const validationMode = this.resolveValidationMode(
+      config.options?.validation,
+      config.options?.validateResponse,
+      this.validationMode,
+    );
     const hooks = mergeHooks(this.hooks, config.options?.hooks);
 
     const url = buildUrl(this.baseUrl, config.path, config.query);
     const headers = mergeHeaders(this.defaultHeaders, config.options?.headers);
     const safeRequestHeaders = toSafeHeaderObject(headers);
+    const requestMetadata = this.createRequestMetadata(config.method, url, config.options, safeRequestHeaders);
 
     const requestId = this.createRequestId();
     const routeKey = config.endpoint;
     const cachePolicy = this.resolveCachePolicy(config.endpoint, config.options?.cache);
-    const cacheKey = this.createCacheKey(config.method, url, headers);
+    const cacheKey = createCacheKey({
+      method: config.method,
+      url,
+      headers,
+    });
     const canUseCache = cachePolicy.enabled && this.cache && this.isCacheableMethod(config.method);
 
     if (canUseCache) {
@@ -246,18 +257,32 @@ export class HttpClient {
         if (response.ok) {
           const payload = await this.parseResponseBody(response);
 
+          const shouldValidate = validationMode === "strict" || validationMode === "warn";
           let parsed: TResponse;
           try {
-            parsed = config.parser(payload, validateResponses);
+            parsed = config.parser(payload, shouldValidate);
           } catch (error) {
-            throw new ValidationError("Response schema validation failed.", {
-              endpoint: config.endpoint,
-              method: config.method,
-              statusCode: response.status,
-              received: payload,
-              requestId,
-              cause: error,
-            });
+            if (validationMode === "off") {
+              parsed = payload as TResponse;
+            } else if (validationMode === "warn") {
+              console.warn(
+                `[brawlstars-client] response validation warning (${config.endpoint}): ${(error as Error).message}`,
+              );
+              parsed = payload as TResponse;
+            } else {
+              throw new ResponseValidationError("Response schema validation failed.", {
+                endpoint: config.endpoint,
+                method: config.method,
+                statusCode: response.status,
+                headers: safeResponseHeaders,
+                request: requestMetadata,
+                expectedSchema: config.endpoint,
+                actualPayload: payload,
+                received: payload,
+                requestId,
+                cause: error,
+              });
+            }
           }
 
           if (canUseCache) {
@@ -270,7 +295,7 @@ export class HttpClient {
         }
 
         const errorBody = await this.parseResponseBody(response);
-        const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+        const retryAfter = extractRetryAfterSeconds(response.headers);
         const requestHeaderId = response.headers.get("x-request-id") ?? undefined;
         const canRetry =
           attempt < retryOptions.maxAttempts && isRetryableStatus(response.status, retryOptions);
@@ -278,11 +303,30 @@ export class HttpClient {
         const error = this.createApiError(
           config.endpoint,
           config.method,
+          url,
+          config.options,
+          safeRequestHeaders,
           response.status,
+          safeResponseHeaders,
           errorBody,
-          retryAfterMs,
+          retryAfter,
           requestHeaderId,
         );
+
+        if (response.status === 429) {
+          for (const hook of hooks.onRateLimit) {
+            await hook({
+              endpoint: config.endpoint,
+              method: config.method,
+              url,
+              attempt,
+              requestId,
+              statusCode: response.status,
+              retryAfter,
+              headers: safeResponseHeaders,
+            });
+          }
+        }
 
         await this.emitError(hooks, {
           endpoint: config.endpoint,
@@ -343,6 +387,9 @@ export class HttpClient {
           ? new TimeoutError("Request timed out.", {
               endpoint: config.endpoint,
               method: config.method,
+              request: requestMetadata,
+              headers: {},
+              retryAfter: null,
               requestId,
               cause: error,
             })
@@ -351,6 +398,9 @@ export class HttpClient {
             {
               endpoint: config.endpoint,
               method: config.method,
+              request: requestMetadata,
+              headers: {},
+              retryAfter: null,
               requestId,
               cause: error,
             },
@@ -383,6 +433,9 @@ export class HttpClient {
     throw new ApiError("Request attempts exhausted.", {
       endpoint: config.endpoint,
       method: config.method,
+      request: requestMetadata,
+      headers: {},
+      retryAfter: null,
       requestId,
     });
   }
@@ -395,17 +448,24 @@ export class HttpClient {
   private createApiError(
     endpoint: EndpointName,
     method: HttpMethod,
+    url: string,
+    options: RequestOptions | undefined,
+    safeRequestHeaders: Readonly<Record<string, string>>,
     statusCode: number,
+    headers: Readonly<Record<string, string>>,
     body: unknown,
-    retryAfterMs: number | undefined,
+    retryAfter: number | null,
     requestId: string | undefined,
   ): ApiError {
+    const request = this.createRequestMetadata(method, url, options, safeRequestHeaders);
     const metadata = {
       endpoint,
       method,
+      request,
       statusCode,
+      headers,
       body,
-      retryAfterMs,
+      retryAfter,
       requestId,
     };
 
@@ -447,6 +507,59 @@ export class HttpClient {
     for (const hook of hooks.onError) {
       await hook(context);
     }
+  }
+
+  private resolveValidationMode(
+    mode: ValidationMode | undefined,
+    deprecatedValidateFlag: boolean | undefined,
+    fallbackMode: ValidationMode = "warn",
+  ): ValidationMode {
+    if (mode !== undefined) {
+      return mode;
+    }
+
+    if (deprecatedValidateFlag === undefined) {
+      return fallbackMode;
+    }
+
+    return deprecatedValidateFlag ? "strict" : "off";
+  }
+
+  private createRequestMetadata(
+    method: HttpMethod,
+    url: string,
+    options: RequestOptions | undefined,
+    safeHeaders: Readonly<Record<string, string>>,
+  ): {
+    method: HttpMethod;
+    url: string;
+    options?: {
+      timeoutMs?: number | undefined;
+      retries?: number | Partial<RetryOptions> | undefined;
+      cache?: boolean | RequestCacheOptions | undefined;
+      validation?: ValidationMode | undefined;
+      headers?: Readonly<Record<string, string>> | undefined;
+    } | undefined;
+  } {
+    if (!options) {
+      return { method, url };
+    }
+
+    return {
+      method,
+      url,
+      options: {
+        timeoutMs: options.timeoutMs,
+        retries: options.retries,
+        cache: options.cache,
+        validation: this.resolveValidationMode(
+          options.validation,
+          options.validateResponse,
+          this.validationMode,
+        ),
+        headers: Object.keys(safeHeaders).length > 0 ? safeHeaders : undefined,
+      },
+    };
   }
 
   private resolveCacheSettings(cache: boolean | CacheOptions | undefined): ResolvedCacheSettings {
@@ -517,29 +630,6 @@ export class HttpClient {
     }
 
     this.endpointCacheIndex.set(endpoint, new Set([cacheKey]));
-  }
-
-  private createCacheKey(method: HttpMethod, url: string, headers: Headers): string {
-    const parsed = new URL(url);
-    const sortedQuery = [...parsed.searchParams.entries()]
-      .sort(([leftKey, leftValue], [rightKey, rightValue]) => {
-        if (leftKey === rightKey) {
-          return leftValue.localeCompare(rightValue);
-        }
-
-        return leftKey.localeCompare(rightKey);
-      })
-      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
-      .join("&");
-
-    const relevantHeaders = [...headers.entries()]
-      .filter(([key]) => key.toLowerCase() !== "authorization")
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, value]) => `${key.toLowerCase()}:${value}`)
-      .join("|");
-
-    const baseUrl = `${parsed.origin}${parsed.pathname}`;
-    return `${method}|${baseUrl}|${sortedQuery}|${relevantHeaders}`;
   }
 
   private async waitForRateLimitWindow(routeKey: string): Promise<void> {

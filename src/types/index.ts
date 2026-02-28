@@ -49,10 +49,12 @@ export type {
   ErrorContext,
   HookFn,
   HttpMethod,
+  RateLimitContext,
   RequestCacheOptions,
   RequestOptions,
   RetryJitter,
   RetryOptions,
+  ValidationMode,
 } from "./client.js";
 
 export type {

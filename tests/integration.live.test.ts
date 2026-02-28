@@ -11,7 +11,7 @@ describe.runIf(Boolean(token) && Boolean(playerTag))("live integration", () => {
       token: token ?? "",
       retries: 1,
       timeoutMs: 10_000,
-      validateResponses: true,
+      validation: "strict",
     });
 
     const player = await client.players.get(playerTag ?? "");

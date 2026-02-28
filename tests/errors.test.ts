@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   BrawlStarsClient,
+  RateLimitError,
 } from "../src/index.js";
+import type { ApiError } from "../src/index.js";
 import { jsonResponse } from "./fixtures.js";
 
 describe("error handling", () => {
@@ -26,6 +28,11 @@ describe("error handling", () => {
       name: "TimeoutError",
       endpoint: "players.get",
       method: "GET",
+      headers: {},
+      retryAfter: null,
+      request: {
+        method: "GET",
+      },
     });
   });
 
@@ -42,6 +49,11 @@ describe("error handling", () => {
       name: "NetworkError",
       endpoint: "players.get",
       method: "GET",
+      headers: {},
+      retryAfter: null,
+      request: {
+        method: "GET",
+      },
     });
   });
 
@@ -56,23 +68,56 @@ describe("error handling", () => {
       name: "ClientError",
       statusCode: 404,
       endpoint: "players.get",
+      retryAfter: null,
+      request: {
+        method: "GET",
+      },
     });
   });
 
-  it("throws ValidationError when payload schema does not match", async () => {
+  it("throws ResponseValidationError when payload schema does not match in strict mode", async () => {
     const client = new BrawlStarsClient({
       token: "token",
+      validation: "strict",
       retries: 1,
       fetch: async () => jsonResponse({ invalid: true }, { status: 200 }),
     });
 
     await expect(client.players.get("#PLAYER")).rejects.toMatchObject({
-      name: "ValidationError",
+      name: "ResponseValidationError",
       endpoint: "players.get",
       method: "GET",
       statusCode: 200,
       responseBody: { invalid: true },
+      expectedSchema: "players.get",
+      actualPayload: { invalid: true },
     });
+  });
+
+  it("exposes retryAfter from 429 responses", async () => {
+    const client = new BrawlStarsClient({
+      token: "token",
+      retries: 1,
+      fetch: async () =>
+        jsonResponse(
+          { reason: "throttled" },
+          { status: 429 },
+          { "Retry-After": "5", "X-RateLimit-Remaining": "0" },
+        ),
+    });
+
+    let thrown: ApiError | undefined;
+    try {
+      await client.players.get("#PLAYER");
+    } catch (error) {
+      thrown = error as ApiError;
+    }
+
+    expect(thrown).toBeInstanceOf(RateLimitError);
+    expect(thrown?.statusCode).toBe(429);
+    expect(thrown?.retryAfter).toBe(5);
+    expect(thrown?.retryAfterMs).toBe(5000);
+    expect(thrown?.headers["retry-after"]).toBe("5");
   });
 
   it("does not retry when caller aborts the request", async () => {

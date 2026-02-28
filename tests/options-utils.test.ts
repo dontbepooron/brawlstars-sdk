@@ -9,11 +9,13 @@ describe("resolvePaginatedArgs", () => {
       limit: 10,
       timeoutMs: 100,
       cache: false,
+      validation: "strict",
     });
 
     expect(resolved.query).toEqual({ after: "cursor", before: undefined, limit: 10 });
     expect(resolved.requestOptions?.timeoutMs).toBe(100);
     expect(resolved.requestOptions?.cache).toBe(false);
+    expect(resolved.requestOptions?.validation).toBe("strict");
   });
 
   it("supports legacy query + opts signature", () => {

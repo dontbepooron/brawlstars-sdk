@@ -1,5 +1,5 @@
 import type { CursorPaginationQuery } from "../types/api.js";
-import type { RequestOptions } from "../types/client.js";
+import type { RequestOptions, ValidationMode } from "../types/client.js";
 
 interface PaginatedResolution {
   query: CursorPaginationQuery | undefined;
@@ -8,6 +8,10 @@ interface PaginatedResolution {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function isValidationMode(value: unknown): value is ValidationMode {
+  return value === "off" || value === "warn" || value === "strict";
 }
 
 /**
@@ -59,6 +63,7 @@ export function resolvePaginatedArgs(
       typeof first.cache === "boolean" || isObject(first.cache)
         ? first.cache
         : undefined,
+    validation: isValidationMode(first.validation) ? first.validation : undefined,
     validateResponse:
       typeof first.validateResponse === "boolean" ? first.validateResponse : undefined,
     hooks: isObject(first.hooks) ? (first.hooks as RequestOptions["hooks"]) : undefined,
@@ -75,6 +80,7 @@ export function resolvePaginatedArgs(
     || requestOptions.signal !== undefined
     || requestOptions.headers !== undefined
     || requestOptions.cache !== undefined
+    || requestOptions.validation !== undefined
     || requestOptions.validateResponse !== undefined
     || requestOptions.hooks !== undefined;
 

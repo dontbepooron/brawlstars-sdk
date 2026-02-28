@@ -3,42 +3,106 @@
  */
 export type RateLimitScope = "global" | "route";
 
+const RETRY_AFTER_HEADERS = ["retry-after"];
+const RESET_AFTER_HEADERS = [
+  "x-ratelimit-reset-after",
+  "x-rate-limit-reset-after",
+  "ratelimit-reset-after",
+];
+const RESET_HEADERS = [
+  "x-ratelimit-reset",
+  "x-rate-limit-reset",
+  "ratelimit-reset",
+];
+const REMAINING_HEADERS = [
+  "x-ratelimit-remaining",
+  "x-rate-limit-remaining",
+  "ratelimit-remaining",
+];
+const SCOPE_HEADERS = [
+  "x-ratelimit-scope",
+  "x-rate-limit-scope",
+  "ratelimit-scope",
+];
+
+function normalizeHeaderName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/gu, "");
+}
+
+function getHeaderValue(headers: Headers, candidates: ReadonlyArray<string>): string | null {
+  for (const candidate of candidates) {
+    const value = headers.get(candidate);
+    if (value !== null) {
+      return value;
+    }
+  }
+
+  const candidateNames = new Set(candidates.map((candidate) => normalizeHeaderName(candidate)));
+  for (const [name, value] of headers.entries()) {
+    if (candidateNames.has(normalizeHeaderName(name))) {
+      return value;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Parse `Retry-After` into seconds, supporting numeric and HTTP-date formats.
+ */
+export function parseRetryAfterSeconds(
+  retryAfterHeader: string | null | undefined,
+  nowMs: number = Date.now(),
+): number | null {
+  if (!retryAfterHeader) {
+    return null;
+  }
+
+  const normalized = retryAfterHeader.trim();
+  if (normalized.length === 0) {
+    return null;
+  }
+
+  const numericSeconds = Number(normalized);
+  if (Number.isFinite(numericSeconds)) {
+    return Math.max(0, Math.ceil(numericSeconds));
+  }
+
+  const dateValue = Date.parse(normalized);
+  if (Number.isNaN(dateValue)) {
+    return null;
+  }
+
+  return Math.max(0, Math.ceil((dateValue - nowMs) / 1000));
+}
+
 /**
  * Parse a `Retry-After` header value to milliseconds.
  */
 export function parseRetryAfterMs(
-  retryAfterHeader: string | null,
+  retryAfterHeader: string | null | undefined,
   nowMs: number = Date.now(),
 ): number | undefined {
-  if (!retryAfterHeader) {
+  const retryAfterSeconds = parseRetryAfterSeconds(retryAfterHeader, nowMs);
+  if (retryAfterSeconds === null) {
     return undefined;
   }
 
-  const secondsValue = Number(retryAfterHeader);
-  if (Number.isFinite(secondsValue)) {
-    return Math.max(0, Math.round(secondsValue * 1000));
-  }
-
-  const dateValue = Date.parse(retryAfterHeader);
-  if (Number.isNaN(dateValue)) {
-    return undefined;
-  }
-
-  return Math.max(0, dateValue - nowMs);
+  return retryAfterSeconds * 1000;
 }
 
 /**
  * Parse reset-header variants into delay in milliseconds.
  */
 export function parseRateLimitResetMs(
-  resetHeader: string | null,
+  resetHeader: string | null | undefined,
   nowMs: number = Date.now(),
 ): number | undefined {
   if (!resetHeader) {
     return undefined;
   }
 
-  const numeric = Number(resetHeader);
+  const numeric = Number(resetHeader.trim());
   if (!Number.isFinite(numeric)) {
     return undefined;
   }
@@ -61,9 +125,9 @@ export function parseRateLimitDelayMs(
   headers: Headers,
   nowMs: number = Date.now(),
 ): number | undefined {
-  const retryAfterMs = parseRetryAfterMs(headers.get("retry-after"), nowMs);
-  const resetAfterMs = parseRateLimitResetMs(headers.get("x-ratelimit-reset-after"), nowMs);
-  const resetMs = parseRateLimitResetMs(headers.get("x-ratelimit-reset"), nowMs);
+  const retryAfterMs = parseRetryAfterMs(getHeaderValue(headers, RETRY_AFTER_HEADERS), nowMs);
+  const resetAfterMs = parseRateLimitResetMs(getHeaderValue(headers, RESET_AFTER_HEADERS), nowMs);
+  const resetMs = parseRateLimitResetMs(getHeaderValue(headers, RESET_HEADERS), nowMs);
 
   const values = [retryAfterMs, resetAfterMs, resetMs].filter(
     (value): value is number => value !== undefined,
@@ -77,10 +141,20 @@ export function parseRateLimitDelayMs(
 }
 
 /**
+ * Extract `Retry-After` in seconds from response headers.
+ */
+export function extractRetryAfterSeconds(
+  headers: Headers,
+  nowMs: number = Date.now(),
+): number | null {
+  return parseRetryAfterSeconds(getHeaderValue(headers, RETRY_AFTER_HEADERS), nowMs);
+}
+
+/**
  * Detect whether rate-limit budget has been exhausted for the current window.
  */
 export function isRateLimitExhausted(headers: Headers): boolean {
-  const remaining = headers.get("x-ratelimit-remaining");
+  const remaining = getHeaderValue(headers, REMAINING_HEADERS);
   if (remaining === null) {
     return false;
   }
@@ -97,11 +171,7 @@ export function isRateLimitExhausted(headers: Headers): boolean {
  * Parse server-specific scope hints for rate-limits.
  */
 export function parseRateLimitScope(headers: Headers): RateLimitScope {
-  const scope =
-    headers.get("x-ratelimit-scope")?.toLowerCase()
-    ?? headers.get("ratelimit-scope")?.toLowerCase()
-    ?? "";
-
+  const scope = getHeaderValue(headers, SCOPE_HEADERS)?.toLowerCase() ?? "";
   if (scope.includes("global")) {
     return "global";
   }

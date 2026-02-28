@@ -56,6 +56,7 @@ describe("retry rate-limit", () => {
       await client.players.get("#PLAYER");
     } catch (error) {
       const rateLimitError = error as RateLimitError;
+      expect(rateLimitError.retryAfter).toBe(2);
       expect(rateLimitError.retryAfterMs).toBe(2000);
       expect(rateLimitError.statusCode).toBe(429);
     }

@@ -28,6 +28,11 @@ export type EndpointName =
 export type RetryJitter = "full" | "none";
 
 /**
+ * Runtime response validation mode.
+ */
+export type ValidationMode = "off" | "warn" | "strict";
+
+/**
  * Retry strategy options.
  */
 export interface RetryOptions {
@@ -102,6 +107,20 @@ export interface ErrorContext {
 }
 
 /**
+ * Context passed to `onRateLimit` hooks.
+ */
+export interface RateLimitContext {
+  endpoint: EndpointName;
+  method: HttpMethod;
+  url: string;
+  attempt: number;
+  requestId: string;
+  statusCode: number;
+  retryAfter: number | null;
+  headers: Readonly<Record<string, string>>;
+}
+
+/**
  * Async hook function.
  */
 export type HookFn<TContext> = (context: TContext) => void | Promise<void>;
@@ -113,6 +132,7 @@ export interface ClientHooks {
   beforeRequest?: HookFn<BeforeRequestContext> | ReadonlyArray<HookFn<BeforeRequestContext>> | undefined;
   afterResponse?: HookFn<AfterResponseContext> | ReadonlyArray<HookFn<AfterResponseContext>> | undefined;
   onError?: HookFn<ErrorContext> | ReadonlyArray<HookFn<ErrorContext>> | undefined;
+  onRateLimit?: HookFn<RateLimitContext> | ReadonlyArray<HookFn<RateLimitContext>> | undefined;
 }
 
 /**
@@ -125,6 +145,10 @@ export interface BrawlStarsClientOptions {
   retries?: number | Partial<RetryOptions> | undefined;
   concurrencyLimit?: number | undefined;
   cache?: boolean | CacheOptions | undefined;
+  validation?: ValidationMode | undefined;
+  /**
+   * @deprecated Use `validation` instead.
+   */
   validateResponses?: boolean | undefined;
   hooks?: ClientHooks | undefined;
   observability?: ObservabilityOptions | undefined;
@@ -140,6 +164,10 @@ export interface RequestOptions {
   signal?: AbortSignal | undefined;
   headers?: HeadersInit | undefined;
   cache?: boolean | RequestCacheOptions | undefined;
+  validation?: ValidationMode | undefined;
+  /**
+   * @deprecated Use `validation` instead.
+   */
   validateResponse?: boolean | undefined;
   hooks?: ClientHooks | undefined;
 }

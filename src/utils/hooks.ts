@@ -3,6 +3,7 @@ import type {
   BeforeRequestContext,
   ClientHooks,
   ErrorContext,
+  RateLimitContext,
   HookFn,
 } from "../types/client.js";
 
@@ -13,6 +14,7 @@ export interface NormalizedHooks {
   beforeRequest: ReadonlyArray<HookFn<BeforeRequestContext>>;
   afterResponse: ReadonlyArray<HookFn<AfterResponseContext>>;
   onError: ReadonlyArray<HookFn<ErrorContext>>;
+  onRateLimit: ReadonlyArray<HookFn<RateLimitContext>>;
 }
 
 function asArray<TContext>(
@@ -37,6 +39,7 @@ export function normalizeHooks(hooks?: ClientHooks): NormalizedHooks {
     beforeRequest: asArray(hooks?.beforeRequest),
     afterResponse: asArray(hooks?.afterResponse),
     onError: asArray(hooks?.onError),
+    onRateLimit: asArray(hooks?.onRateLimit),
   };
 }
 
@@ -50,5 +53,6 @@ export function mergeHooks(globalHooks: NormalizedHooks, requestHooks?: ClientHo
     beforeRequest: [...globalHooks.beforeRequest, ...localHooks.beforeRequest],
     afterResponse: [...globalHooks.afterResponse, ...localHooks.afterResponse],
     onError: [...globalHooks.onError, ...localHooks.onError],
+    onRateLimit: [...globalHooks.onRateLimit, ...localHooks.onRateLimit],
   };
 }

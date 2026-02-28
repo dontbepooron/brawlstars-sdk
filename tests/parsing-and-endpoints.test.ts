@@ -52,7 +52,7 @@ describe("parsing and endpoint coverage", () => {
     const client = new BrawlStarsClient({
       token: "token",
       retries: 1,
-      validateResponses: true,
+      validation: "strict",
       fetch: async () => jsonResponse({ unexpected: true }),
     });
 

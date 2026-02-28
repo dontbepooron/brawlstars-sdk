@@ -50,4 +50,28 @@ describe("hooks", () => {
 
     expect(errors).toEqual(["players.get:ClientError:false"]);
   });
+
+  it("runs onRateLimit hook for 429 responses", async () => {
+    const events: string[] = [];
+
+    const client = new BrawlStarsClient({
+      token: "token",
+      retries: 1,
+      hooks: {
+        onRateLimit: (ctx) => {
+          events.push(`${ctx.endpoint}:${ctx.statusCode}:${ctx.retryAfter}`);
+        },
+      },
+      fetch: async () =>
+        jsonResponse(
+          { reason: "throttled" },
+          { status: 429 },
+          { "retry-after": "3" },
+        ),
+    });
+
+    await expect(client.players.get("#PLAYER")).rejects.toThrow();
+
+    expect(events).toEqual(["players.get:429:3"]);
+  });
 });
