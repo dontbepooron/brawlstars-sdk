@@ -14,6 +14,13 @@ Date: 2026-02-28
 
 ## Actions Applied
 
+- Added explicit validation modes (`off`/`warn`/`strict`) with default `warn`.
+- Added strict `ResponseValidationError` metadata (`expectedSchema`, `actualPayload`).
+- Added `onRateLimit` callback hook for 429 handling.
+- Added robust `Retry-After` and `x-ratelimit-*` variant parsing.
+- Added deterministic cache-key utility that ignores volatile headers.
+- Added `encodeTag` public export with configurable uppercasing.
+- Added integration mocks and API verification script (`verify:api`).
 - Reworked retries to exponential backoff + full jitter support (`jitter: "full" | "none"`).
 - Added global/route-aware rate-limit hold logic and scope parsing from headers.
 - Moved semaphore acquisition to per-attempt fetch execution so route-level waits do not block unrelated endpoints.

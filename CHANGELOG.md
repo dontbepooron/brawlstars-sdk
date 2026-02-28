@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.0] - 2026-02-28
+
+### Added
+
+- Validation modes: `off`, `warn` (default), `strict`.
+- `onRateLimit` hook with retry metadata.
+- Public export: `encodeTag` and `EncodeTagOptions`.
+- Integration test suite with mocked HTTP API scenarios (`test:integration`).
+- API parity script: `npm run verify:api`.
+- `CHANGES.md` update log.
+
+### Changed
+
+- Strict validation now throws `ResponseValidationError` with `expectedSchema` and `actualPayload`.
+- Error metadata now includes `headers`, `retryAfter` (seconds), and `request` metadata.
+- Retry logic now consumes normalized `Retry-After` and `x-ratelimit-*` header variants.
+- Cache key generation now uses stable URL/query + whitelisted headers only.
+- CI now runs integration tests in addition to unit tests.
+
 ## [0.2.0] - 2026-02-28
 
 ### Added

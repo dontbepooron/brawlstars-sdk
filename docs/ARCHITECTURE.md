@@ -28,15 +28,15 @@
 6. Fetch executes with abort timeout and optional caller signal.
 7. Response triggers observability `requestEnd` and `afterResponse` hooks.
 8. Status and headers are evaluated for retries/rate-limit updates.
-9. Success path parses and validates response payload, then optionally caches.
-10. Error path emits observability `requestError` and `onError` hooks, then retries or throws typed errors.
+9. Success path parses and validates response payload according to validation mode (`off`/`warn`/`strict`), then optionally caches.
+10. Error path emits observability `requestError` and `onError` hooks, emits `onRateLimit` for 429 responses, then retries or throws typed errors.
 
 ## Design Notes
 
-- Response validation remains on by default to prioritize correctness.
+- Response validation defaults to `warn` to keep production-safe behavior without hard-failing on schema drift.
 - Cursor list endpoints are normalized to `{ items, paging? }` regardless of payload source shape.
 - Request/response headers sent to hooks are sanitized to avoid leaking authorization data.
-- Cache keys use `method|url|sortedQuery|relevantHeaders` and exclude `Authorization`.
+- Cache keys use `method|url|sortedQuery|whitelistedHeaders` and ignore volatile headers.
 - Cache stores successful GET responses only and never stores error responses.
 
 ## Compatibility
