@@ -24,3 +24,17 @@ npm run audit:fix
 - Dependabot enabled for npm and GitHub Actions updates.
 - Weekly dependency update review.
 - Block release if `npm run audit:prod` reports critical vulnerabilities.
+
+## Mitigation Template (for unresolved vulnerabilities)
+
+Use the following structure for each unresolved item:
+
+- Package:
+- Vulnerability ID:
+- Severity:
+- Affected range:
+- Current version:
+- Planned target version:
+- Mitigation applied now:
+- Risk acceptance owner:
+- ETA for permanent fix:

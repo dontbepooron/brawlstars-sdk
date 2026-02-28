@@ -1,7 +1,5 @@
 # Brawl Stars API Discovery
 
-- Source file: `/home/dontbepooron/Brawl Stars API.txt`
-- Parsed at (UTC): `2026-02-27T21:49:21.532Z`
 - Endpoints detected: **11**
 - Models detected: **71**
 

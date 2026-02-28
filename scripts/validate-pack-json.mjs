@@ -52,6 +52,11 @@ for (const file of packedFiles) {
       throw new Error(`Forbidden packed file detected: ${file}`);
     }
   }
+
+  const lower = file.toLowerCase();
+  if (lower === ".env" || lower.startsWith(".env.")) {
+    throw new Error(`Forbidden secret file detected in package: ${file}`);
+  }
 }
 
 console.log("Pack validation passed.");

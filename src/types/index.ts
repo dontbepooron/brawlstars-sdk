@@ -58,6 +58,8 @@ export type {
   ValidationMode,
 } from "./client.js";
 
+export type { ClientOptions, ClientValidationMode } from "./client-options.js";
+
 export type {
   MetricsAdapter,
   ObservabilityListeners,

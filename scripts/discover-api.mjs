@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
-const DEFAULT_SPEC_PATH = path.resolve(process.cwd(), "../Brawl Stars API.txt");
+const DEFAULT_SPEC_PATH = path.resolve(process.cwd(), "./api-spec.txt");
 const DEFAULT_OUTPUT_PATH = path.resolve(process.cwd(), "docs/API_DISCOVERY.md");
 
 /**

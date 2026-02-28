@@ -6,12 +6,13 @@ import { describe, expect, it } from "vitest";
 describe("verify-api script", () => {
   it("reports no divergences for tracked core models with explicit doc path", async () => {
     const scriptPath = "../scripts/verify-api.mjs";
-    const fixtureDocPath = path.resolve(process.cwd(), "tests/fixtures/Brawl Stars API.fixture.txt");
+    const fixtureDocPath = path.resolve(process.cwd(), "tests/fixtures/api-spec.fixture.txt");
     const module = (await import(scriptPath)) as {
       verifyApi: (options: {
         cwd?: string;
         warnOnly?: boolean;
         explicitDocPath?: string;
+        allModels?: boolean;
       }) => {
         ok: boolean;
         missingInTs: string[];
@@ -35,9 +36,10 @@ describe("verify-api script", () => {
         cwd?: string;
         warnOnly?: boolean;
         explicitDocPath?: string;
+        allModels?: boolean;
       }) => {
         ok: boolean;
-        error?: string;
+        errors: string[];
       };
     };
 
@@ -47,30 +49,39 @@ describe("verify-api script", () => {
     });
 
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("Unable to locate");
+    expect(result.errors.join(" ")).toContain("Unable to locate");
   });
 
   it("writes JSON output file with empty divergence arrays", async () => {
     const scriptPath = "../scripts/verify-api.mjs";
-    const fixtureDocPath = path.resolve(process.cwd(), "tests/fixtures/Brawl Stars API.fixture.txt");
+    const fixtureDocPath = path.resolve(process.cwd(), "tests/fixtures/api-spec.fixture.txt");
     const outputPath = path.resolve(process.cwd(), "tests/.tmp/verify-api.fixture.json");
     const module = (await import(scriptPath)) as {
       verifyApi: (options: {
         cwd?: string;
         warnOnly?: boolean;
         explicitDocPath?: string;
+        allModels?: boolean;
       }) => {
         missingInTs: string[];
         extraInTs: string[];
         divergenceCount: number;
+        matched: string[];
+        errors: string[];
       };
     };
 
-    const result = module.verifyApi({ cwd: process.cwd(), explicitDocPath: fixtureDocPath });
+    const result = module.verifyApi({
+      cwd: process.cwd(),
+      explicitDocPath: fixtureDocPath,
+      allModels: true,
+    });
     const payload = JSON.stringify(
       {
         missingInTs: result.missingInTs,
         extraInTs: result.extraInTs,
+        matched: result.matched,
+        errors: result.errors,
         divergenceCount: result.divergenceCount,
       },
       null,
@@ -82,11 +93,15 @@ describe("verify-api script", () => {
     const saved = JSON.parse(fs.readFileSync(outputPath, "utf8")) as {
       missingInTs: string[];
       extraInTs: string[];
+      matched: string[];
+      errors: string[];
       divergenceCount: number;
     };
 
     expect(saved.missingInTs).toEqual([]);
     expect(saved.extraInTs).toEqual([]);
+    expect(saved.errors).toEqual([]);
+    expect(saved.matched.length).toBeGreaterThanOrEqual(0);
     expect(saved.divergenceCount).toBe(0);
 
     fs.rmSync(outputPath, { force: true });

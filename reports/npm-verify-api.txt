@@ -1,0 +1,36 @@
+
+> @dontbepooronbrawlstarsbrawlstars-sdk@0.3.0 verify:api
+> node scripts/verify-api.mjs --all-models ./api-spec.txt
+
+{
+  "missingInTs": [],
+  "extraInTs": [],
+  "matched": [
+    "Accessory",
+    "Battle",
+    "BattleResult",
+    "Brawler",
+    "BrawlerBuffies",
+    "BrawlerStat",
+    "Club",
+    "ClubMember",
+    "ClubRanking",
+    "Event",
+    "EventType",
+    "GearStat",
+    "HyperCharge",
+    "JsonLocalizedName",
+    "Player",
+    "PlayerClub",
+    "PlayerIcon",
+    "PlayerRanking",
+    "PlayerRankingClub",
+    "ScheduledEvent",
+    "ScheduledEventLocation",
+    "Skin",
+    "StarPower"
+  ],
+  "errors": [],
+  "docPath": "api-spec.txt",
+  "divergenceCount": 0
+}

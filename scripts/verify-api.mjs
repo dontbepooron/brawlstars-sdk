@@ -3,96 +3,152 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const MODELS = [
-  { docModel: "Player", tsInterface: "Player" },
-  { docModel: "Club", tsInterface: "Club" },
-  { docModel: "Brawler", tsInterface: "Brawler" },
-  { docModel: "ClubRanking", tsInterface: "ClubRanking" },
-  { docModel: "PlayerRanking", tsInterface: "PlayerRanking" },
-];
+function normalizeFieldName(fieldName) {
+  return fieldName.trim();
+}
 
-function collectDocFields(documentText, modelName) {
-  const marker = `${modelName}{`;
-  const allLines = documentText.split(/\r?\n/u);
-  const markerLineIndex = allLines.findIndex((line) => line.trim() === marker);
-  if (markerLineIndex < 0) {
-    return [];
+function parseDocModels(documentText) {
+  const lines = documentText.split(/\r?\n/u);
+  const modelsStartIndex = lines.findIndex((line) => line.trim() === "Models");
+  if (modelsStartIndex < 0) {
+    return new Map();
   }
 
-  const lines = allLines.slice(markerLineIndex);
-  let depth = 0;
-  const fields = new Set();
-  let started = false;
-
-  for (const line of lines) {
-    if (!started) {
-      if (line.includes(marker)) {
-        started = true;
-        depth = 1;
-      }
+  const models = new Map();
+  for (let index = modelsStartIndex + 1; index < lines.length; index += 1) {
+    const line = lines[index]?.trim() ?? "";
+    if (!line) {
       continue;
     }
 
-    if (depth === 1) {
-      const trimmed = line.trim();
-      const fieldMatch = trimmed.match(/^([A-Za-z0-9][A-Za-z0-9]*)\s+/u);
-      if (fieldMatch && fieldMatch[1] !== "Enum:" && fieldMatch[1] !== "Array") {
-        fields.add(fieldMatch[1]);
+    const modelMatch = line.match(/^([A-Za-z][A-Za-z0-9]*)(?:\[[^\{\]]*)?\{?$/u);
+    if (!modelMatch) {
+      continue;
+    }
+
+    const modelName = modelMatch[1];
+    const fieldSet = models.get(modelName) ?? new Set();
+
+    let depth = (line.match(/\{/gu) ?? []).length - (line.match(/\}/gu) ?? []).length;
+    if (depth <= 0) {
+      models.set(modelName, fieldSet);
+      continue;
+    }
+
+    for (index += 1; index < lines.length; index += 1) {
+      const nestedLine = lines[index] ?? "";
+      const trimmed = nestedLine.trim();
+
+      if (depth === 1) {
+        const fieldMatch = trimmed.match(/^([A-Za-z0-9][A-Za-z0-9]*)\s+/u);
+        if (fieldMatch && fieldMatch[1] !== "Enum:" && fieldMatch[1] !== "Array") {
+          fieldSet.add(normalizeFieldName(fieldMatch[1]));
+        }
+      }
+
+      const opens = (nestedLine.match(/\{/gu) ?? []).length;
+      const closes = (nestedLine.match(/\}/gu) ?? []).length;
+      depth += opens - closes;
+
+      if (depth <= 0) {
+        break;
       }
     }
 
-    const opens = (line.match(/\{/gu) ?? []).length;
-    const closes = (line.match(/\}/gu) ?? []).length;
-    depth += opens - closes;
-
-    if (depth <= 0) {
-      break;
-    }
+    models.set(modelName, fieldSet);
   }
 
-  return [...fields].sort((left, right) => left.localeCompare(right));
+  return models;
 }
 
-function collectTsInterfaceFields(sourceCode, interfaceName) {
-  const interfaceRegex = new RegExp(`export\\s+interface\\s+${interfaceName}\\s*\\{`, "u");
-  const match = interfaceRegex.exec(sourceCode);
-  if (!match || match.index === undefined) {
-    return [];
-  }
+function parseTsInterfaces(sourceCode) {
+  const interfaces = new Map();
+  const interfaceRegex = /export\s+interface\s+([A-Za-z][A-Za-z0-9]*)\s*\{/gu;
 
-  const start = match.index + match[0].length;
-  const rest = sourceCode.slice(start);
-  const lines = rest.split(/\r?\n/u);
-  let depth = 1;
-  const fields = new Set();
+  let match = interfaceRegex.exec(sourceCode);
+  while (match) {
+    const interfaceName = match[1];
+    const fieldSet = new Set();
+    let depth = 1;
 
-  for (const line of lines) {
-    if (depth === 1) {
+    const blockStart = match.index + match[0].length;
+    const lines = sourceCode.slice(blockStart).split(/\r?\n/u);
+
+    for (const line of lines) {
       const trimmed = line.trim();
-      const fieldMatch = trimmed.match(/^['"]?([A-Za-z0-9][A-Za-z0-9]*)['"]?\??\s*:/u);
-      if (fieldMatch) {
-        fields.add(fieldMatch[1]);
+
+      if (depth === 1) {
+        const fieldMatch = trimmed.match(/^['"]?([A-Za-z0-9][A-Za-z0-9]*)['"]?\??\s*:/u);
+        if (fieldMatch) {
+          fieldSet.add(normalizeFieldName(fieldMatch[1]));
+        }
+      }
+
+      const opens = (line.match(/\{/gu) ?? []).length;
+      const closes = (line.match(/\}/gu) ?? []).length;
+      depth += opens - closes;
+
+      if (depth <= 0) {
+        break;
       }
     }
 
-    const opens = (line.match(/\{/gu) ?? []).length;
-    const closes = (line.match(/\}/gu) ?? []).length;
-    depth += opens - closes;
+    interfaces.set(interfaceName, fieldSet);
+    match = interfaceRegex.exec(sourceCode);
+  }
 
-    if (depth <= 0) {
-      break;
+  return interfaces;
+}
+
+function sortArray(values) {
+  return [...values].sort((left, right) => left.localeCompare(right));
+}
+
+function compareModels(docModels, tsInterfaces, allModels) {
+  const docNames = new Set(docModels.keys());
+  const interfaceNames = new Set(tsInterfaces.keys());
+
+  const matched = [];
+  const missingInTs = [];
+  const extraInTs = [];
+
+  const namesToCompare = allModels
+    ? sortArray([...interfaceNames].filter((name) => docNames.has(name)))
+    : ["Player", "Club", "Brawler", "ClubRanking", "PlayerRanking"]
+      .filter((name) => docNames.has(name) && interfaceNames.has(name));
+
+  for (const modelName of namesToCompare) {
+    matched.push(modelName);
+
+    const docFields = docModels.get(modelName) ?? new Set();
+    const tsFields = tsInterfaces.get(modelName) ?? new Set();
+
+    for (const fieldName of docFields) {
+      if (!tsFields.has(fieldName)) {
+        missingInTs.push(`${modelName}.${fieldName}`);
+      }
+    }
+
+    for (const fieldName of tsFields) {
+      if (!docFields.has(fieldName)) {
+        extraInTs.push(`${modelName}.${fieldName}`);
+      }
     }
   }
 
-  return [...fields].sort((left, right) => left.localeCompare(right));
+  return {
+    matched: sortArray(matched),
+    missingInTs: sortArray(missingInTs),
+    extraInTs: sortArray(extraInTs),
+  };
 }
 
 function resolveDocPath(cwd, explicitDocPath) {
   const candidates = explicitDocPath
     ? [path.resolve(cwd, explicitDocPath)]
     : [
-      path.resolve(cwd, "Brawl Stars API.txt"),
-      path.resolve(cwd, "../Brawl Stars API.txt"),
+      path.resolve(cwd, "api-spec.txt"),
+      path.resolve(cwd, "../api-spec.txt"),
     ];
 
   return candidates.find((candidate) => fs.existsSync(candidate));
@@ -102,51 +158,77 @@ export function verifyApi({
   cwd = process.cwd(),
   warnOnly = false,
   explicitDocPath,
+  allModels = false,
+  skipIfMissingDoc = false,
 } = {}) {
+  const errors = [];
+  const warnings = [];
   const docPath = resolveDocPath(cwd, explicitDocPath);
+
   if (!docPath) {
+    const unresolvedDocPath = explicitDocPath ? path.resolve(cwd, explicitDocPath) : path.resolve(cwd, "api-spec.txt");
+    if (skipIfMissingDoc) {
+      warnings.push(
+        `API verification skipped: documentation file not found at "${unresolvedDocPath}".`,
+      );
+      return {
+        ok: true,
+        skipped: true,
+        docPath: unresolvedDocPath,
+        missingInTs: [],
+        extraInTs: [],
+        matched: [],
+        errors,
+        warnings,
+        divergenceCount: 0,
+      };
+    }
+
     return {
       ok: false,
+      skipped: false,
       docPath: explicitDocPath ? path.resolve(cwd, explicitDocPath) : null,
       missingInTs: [],
       extraInTs: [],
-      byModel: [],
+      matched: [],
+      errors: ["Unable to locate `api-spec.txt` for verification."],
+      warnings,
       divergenceCount: 1,
-      error: "Unable to locate `Brawl Stars API.txt` for verification.",
     };
   }
 
-  const apiDoc = fs.readFileSync(docPath, "utf8");
-  const typesPath = path.resolve(cwd, "src/types/api.ts");
-  const tsTypes = fs.readFileSync(typesPath, "utf8");
+  let docModels;
+  let tsInterfaces;
 
-  const byModel = MODELS.map((model) => {
-    const docFields = collectDocFields(apiDoc, model.docModel);
-    const tsFields = collectTsInterfaceFields(tsTypes, model.tsInterface);
+  try {
+    const apiDoc = fs.readFileSync(docPath, "utf8");
+    docModels = parseDocModels(apiDoc);
+  } catch (error) {
+    errors.push(`Failed to parse API document: ${(error).message}`);
+    docModels = new Map();
+  }
 
-    const docSet = new Set(docFields);
-    const tsSet = new Set(tsFields);
+  try {
+    const typesPath = path.resolve(cwd, "src/types/api.ts");
+    const tsTypes = fs.readFileSync(typesPath, "utf8");
+    tsInterfaces = parseTsInterfaces(tsTypes);
+  } catch (error) {
+    errors.push(`Failed to parse TypeScript types: ${(error).message}`);
+    tsInterfaces = new Map();
+  }
 
-    const missingInTs = docFields.filter((field) => !tsSet.has(field));
-    const extraInTs = tsFields.filter((field) => !docSet.has(field));
-
-    return {
-      model: model.docModel,
-      missingInTs,
-      extraInTs,
-    };
-  });
-
-  const missingInTs = byModel.flatMap((entry) => entry.missingInTs.map((field) => `${entry.model}.${field}`));
-  const extraInTs = byModel.flatMap((entry) => entry.extraInTs.map((field) => `${entry.model}.${field}`));
-  const divergenceCount = missingInTs.length + extraInTs.length;
+  const comparison = compareModels(docModels, tsInterfaces, allModels);
+  const divergenceCount = comparison.missingInTs.length + comparison.extraInTs.length;
 
   return {
-    ok: divergenceCount === 0 || warnOnly,
+    ok: errors.length === 0 && (divergenceCount === 0 || warnOnly),
+    skipped: false,
     docPath: path.relative(cwd, docPath),
-    missingInTs,
-    extraInTs,
-    byModel,
+    missingInTs: comparison.missingInTs,
+    extraInTs: comparison.extraInTs,
+    matched: comparison.matched,
+    errors,
+    warnings,
     divergenceCount,
   };
 }
@@ -154,14 +236,27 @@ export function verifyApi({
 function parseCliArgs(argv) {
   const args = argv.slice(2);
   let warnOnly = false;
+  let allModels = false;
+  let skipIfMissingDoc = false;
   let explicitDocPath;
   let outputPath;
   let positionalDocPath;
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
+
     if (arg === "--warn") {
       warnOnly = true;
+      continue;
+    }
+
+    if (arg === "--all-models") {
+      allModels = true;
+      continue;
+    }
+
+    if (arg === "--skip-missing-doc") {
+      skipIfMissingDoc = true;
       continue;
     }
 
@@ -188,15 +283,19 @@ function parseCliArgs(argv) {
 
   return {
     warnOnly,
+    allModels,
+    skipIfMissingDoc,
     explicitDocPath: explicitDocPath ?? positionalDocPath,
     outputPath,
   };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { warnOnly, explicitDocPath, outputPath } = parseCliArgs(process.argv);
+  const { warnOnly, allModels, skipIfMissingDoc, explicitDocPath, outputPath } = parseCliArgs(process.argv);
   const result = verifyApi({
     warnOnly,
+    allModels,
+    skipIfMissingDoc,
     explicitDocPath,
   });
 
@@ -204,19 +303,23 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     {
       missingInTs: result.missingInTs,
       extraInTs: result.extraInTs,
-      byModel: result.byModel,
+      matched: result.matched,
+      errors: result.errors,
+      warnings: result.warnings,
+      skipped: result.skipped,
       docPath: result.docPath,
       divergenceCount: result.divergenceCount,
-      error: result.error,
     },
     null,
     2,
   );
 
-  if (outputPath) {
-    const resolvedOutputPath = path.resolve(process.cwd(), outputPath);
-    fs.mkdirSync(path.dirname(resolvedOutputPath), { recursive: true });
-    fs.writeFileSync(resolvedOutputPath, `${printable}\n`, "utf8");
+  const resolvedOutputPath = path.resolve(process.cwd(), outputPath ?? "reports/verify-api.json");
+  fs.mkdirSync(path.dirname(resolvedOutputPath), { recursive: true });
+  fs.writeFileSync(resolvedOutputPath, `${printable}\n`, "utf8");
+
+  for (const warning of result.warnings) {
+    console.warn(warning);
   }
 
   process.stdout.write(`${printable}\n`);

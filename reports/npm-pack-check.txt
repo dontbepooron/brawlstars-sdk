@@ -1,0 +1,5 @@
+
+> @dontbepooronbrawlstarsbrawlstars-sdk@0.3.0 pack:check
+> mkdir -p reports && npm_config_cache=.npm-cache npm pack --dry-run --json | tee reports/pack-checkbrawlstars-sdkon | node scripts/validate-pack-json.mjs
+
+Pack validation passed.

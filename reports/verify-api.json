@@ -1,33 +1,34 @@
 {
   "missingInTs": [],
   "extraInTs": [],
-  "byModel": [
-    {
-      "model": "Player",
-      "missingInTs": [],
-      "extraInTs": []
-    },
-    {
-      "model": "Club",
-      "missingInTs": [],
-      "extraInTs": []
-    },
-    {
-      "model": "Brawler",
-      "missingInTs": [],
-      "extraInTs": []
-    },
-    {
-      "model": "ClubRanking",
-      "missingInTs": [],
-      "extraInTs": []
-    },
-    {
-      "model": "PlayerRanking",
-      "missingInTs": [],
-      "extraInTs": []
-    }
+  "matched": [
+    "Accessory",
+    "Battle",
+    "BattleResult",
+    "Brawler",
+    "BrawlerBuffies",
+    "BrawlerStat",
+    "Club",
+    "ClubMember",
+    "ClubRanking",
+    "Event",
+    "EventType",
+    "GearStat",
+    "HyperCharge",
+    "JsonLocalizedName",
+    "Player",
+    "PlayerClub",
+    "PlayerIcon",
+    "PlayerRanking",
+    "PlayerRankingClub",
+    "ScheduledEvent",
+    "ScheduledEventLocation",
+    "Skin",
+    "StarPower"
   ],
-  "docPath": "Brawl Stars API.txt",
+  "errors": [],
+  "warnings": [],
+  "skipped": false,
+  "docPath": "api-spec.txt",
   "divergenceCount": 0
 }

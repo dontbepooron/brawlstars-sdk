@@ -5,7 +5,7 @@ Production-ready TypeScript wrapper for the official Brawl Stars API.
 ## Install
 
 ```bash
-npm install @dontbepooron/brawlstars-client
+npm install brawlstars-sdk
 ```
 
 ## Quickstart
@@ -15,7 +15,7 @@ export BRAWLSTARS_API_TOKEN="your-token"
 ```
 
 ```ts
-import { BrawlStarsClient } from "@dontbepooron/brawlstars-client";
+import { BrawlStarsClient } from "brawlstars-sdk";
 const client = new BrawlStarsClient({ token: process.env.BRAWLSTARS_API_TOKEN! });
 const player = await client.players.get("#2ABC");
 ```
@@ -23,7 +23,7 @@ const player = await client.players.get("#2ABC");
 ## Core Usage
 
 ```ts
-import { BrawlStarsClient } from "@dontbepooron/brawlstars-client";
+import { BrawlStarsClient } from "brawlstars-sdk";
 
 const client = new BrawlStarsClient({ token: process.env.BRAWLSTARS_API_TOKEN! });
 
@@ -37,7 +37,7 @@ const brawlers = await client.brawlers.list({ limit: 25 });
 `encodeTag` is exported for direct use:
 
 ```ts
-import { encodeTag } from "@dontbepooron/brawlstars-client";
+import { encodeTag } from "brawlstars-sdk";
 
 encodeTag(" 2ab c "); // %232ABC
 encodeTag(" 2AbC ", { uppercase: false }); // %232AbC
@@ -100,14 +100,13 @@ Error metadata includes:
 Example:
 
 ```ts
+import { RateLimitError } from "brawlstars-sdk";
+
 try {
   await client.players.get("#2ABC");
 } catch (error) {
-  if (error instanceof Error && "retryAfter" in error) {
-    const retryAfter = (error as { retryAfter?: number | null }).retryAfter;
-    if (retryAfter) {
-      console.error(`Retry after ${retryAfter}s`);
-    }
+  if (error instanceof RateLimitError && error.retryAfter) {
+    console.error(`Retry after ${error.retryAfter}s`);
   }
 }
 ```
@@ -154,7 +153,7 @@ npm test
 npm run test:integration
 npm run test:coverage
 npm run verify:api
-npm run verify:api -- "./Brawl Stars API.txt"
+npm run verify:api -- "./api-spec.txt"
 npm run verify:api:report
 npm run build
 npm run pack:check
@@ -162,7 +161,7 @@ npm run scan:secrets
 npm run prepublish:verify
 ```
 
-`verify:api` compares key TypeScript models against the provided API reference file (`Brawl Stars API.txt`) and prints JSON:
+`verify:api` compares key TypeScript models against the provided API reference file (`api-spec.txt`) and prints JSON:
 
 ```json
 {"missingInTs":[],"extraInTs":[]}
@@ -173,9 +172,9 @@ npm run prepublish:verify
 You can provide a custom document path:
 
 ```bash
-npm run verify:api -- --doc ./Brawl\ Stars\ API.txt
+npm run verify:api -- --doc ./api-spec.txt
 # or positional:
-npm run verify:api -- ./Brawl\ Stars\ API.txt
+npm run verify:api -- ./api-spec.txt
 ```
 
 ## CI

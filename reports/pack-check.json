@@ -1,0 +1,76 @@
+[
+  {
+    "id": "brawlstars-sdk@0.3.1",
+    "name": "brawlstars-sdk",
+    "version": "0.3.1",
+    "size": 85746,
+    "unpackedSize": 414472,
+    "shasum": "bc58a0e52716ee7683f7f8195da470935ddf856b",
+    "integrity": "sha512-Vnn+PDsXsMAxJ7dVO5xzq4Mrjvmk6I5kfc9UkVlP3xnuIdfLBgoDwP68CRnzSt8e3Ue0T+YqdQUNuroZSRRpwg==",
+    "filename": "brawlstars-sdk-0.3.1.tgz",
+    "files": [
+      {
+        "path": "CHANGELOG.md",
+        "size": 3834,
+        "mode": 420
+      },
+      {
+        "path": "CHANGES.md",
+        "size": 1069,
+        "mode": 420
+      },
+      {
+        "path": "LICENSE",
+        "size": 1056,
+        "mode": 420
+      },
+      {
+        "path": "README.md",
+        "size": 4667,
+        "mode": 420
+      },
+      {
+        "path": "dist/index.cjs",
+        "size": 54514,
+        "mode": 420
+      },
+      {
+        "path": "dist/index.cjs.map",
+        "size": 121222,
+        "mode": 420
+      },
+      {
+        "path": "dist/index.d.cts",
+        "size": 25728,
+        "mode": 420
+      },
+      {
+        "path": "dist/index.d.ts",
+        "size": 25728,
+        "mode": 420
+      },
+      {
+        "path": "dist/index.js",
+        "size": 53056,
+        "mode": 420
+      },
+      {
+        "path": "dist/index.js.map",
+        "size": 120424,
+        "mode": 420
+      },
+      {
+        "path": "package.json",
+        "size": 3143,
+        "mode": 420
+      },
+      {
+        "path": "types/index.d.ts",
+        "size": 31,
+        "mode": 420
+      }
+    ],
+    "entryCount": 12,
+    "bundled": []
+  }
+]
