@@ -11,16 +11,19 @@ import type { EndpointParser } from "./response-parsers.js";
 import type {
   BrawlStarsClientOptions,
   CacheOptions,
+  ClientLogger,
   EndpointName,
   HttpMethod,
   RequestCacheOptions,
   RequestOptions,
   RetryOptions,
   ValidationMode,
-  ClientLogger,
 } from "../types/client.js";
 import { createRequestSignal } from "../utils/abort.js";
-import { createCacheKey } from "../utils/cache-key.js";
+import {
+  createCacheKey,
+  DEFAULT_CACHE_HEADER_WHITELIST,
+} from "../utils/cache-key.js";
 import { mergeHeaders, toSafeHeaderObject } from "../utils/headers.js";
 import { mergeHooks, normalizeHooks, type NormalizedHooks } from "../utils/hooks.js";
 import { LruTtlCache } from "../utils/lru-cache.js";
@@ -73,6 +76,7 @@ export class HttpClient {
   private readonly hooks: NormalizedHooks;
   private readonly observability: ObservabilityDispatcher;
   private readonly cacheSettings: ResolvedCacheSettings;
+  private readonly cacheKeyHeaders: ReadonlyArray<string>;
   private readonly cache: LruTtlCache<string, unknown> | null;
   private readonly semaphore: Semaphore;
 
@@ -108,6 +112,7 @@ export class HttpClient {
     );
 
     this.cacheSettings = this.resolveCacheSettings(options.cache);
+    this.cacheKeyHeaders = options.cacheKeyHeaders ?? DEFAULT_CACHE_HEADER_WHITELIST;
     this.cache = this.cacheSettings.enabled
       ? new LruTtlCache<string, unknown>(this.cacheSettings.maxSize)
       : null;
@@ -185,7 +190,7 @@ export class HttpClient {
       method: config.method,
       url,
       headers,
-    });
+    }, this.cacheKeyHeaders);
     const canUseCache = cachePolicy.enabled && this.cache && this.isCacheableMethod(config.method);
 
     if (canUseCache) {

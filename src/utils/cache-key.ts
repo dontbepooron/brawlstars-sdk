@@ -10,7 +10,11 @@ export interface RequestLike {
   body?: unknown;
 }
 
-const DEFAULT_CACHE_HEADER_WHITELIST: ReadonlyArray<string> = ["accept-language"];
+/**
+ * Default request headers included in cache-key generation.
+ * Volatile headers (authorization, date, request-id, tracing) are excluded by default.
+ */
+export const DEFAULT_CACHE_HEADER_WHITELIST: ReadonlyArray<string> = ["accept-language"];
 
 function normalizeHeaderName(name: string): string {
   return name.toLowerCase().trim();
@@ -85,6 +89,16 @@ function serializeBodyValue(value: unknown, seen: Set<unknown>): string {
   return JSON.stringify(String(value));
 }
 
+function hashString(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= input.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
 /**
  * Build a deterministic cache key from request method, URL and whitelisted headers.
  */
@@ -113,6 +127,9 @@ export function createCacheKey(
     .map(([name, value]) => `${normalizeHeaderName(name)}:${value}`)
     .join("|");
 
-  const body = request.body === undefined ? "" : serializeBodyValue(request.body, new Set<unknown>());
-  return `${method}|${url.pathname}|${query}|${relevantHeaders}|${body}`;
+  const serializedBody =
+    request.body === undefined ? "" : serializeBodyValue(request.body, new Set<unknown>());
+  const bodyHash = hashString(serializedBody);
+
+  return `${method}|${url.pathname}|${query}|${bodyHash}|${relevantHeaders}`;
 }

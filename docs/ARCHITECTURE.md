@@ -36,7 +36,7 @@
 - Response validation defaults to `warn` to keep production-safe behavior without hard-failing on schema drift.
 - Cursor list endpoints are normalized to `{ items, paging? }` regardless of payload source shape.
 - Request/response headers sent to hooks are sanitized to avoid leaking authorization data.
-- Cache keys use `method|path|sortedQuery|whitelistedHeaders|body` and ignore volatile headers.
+- Cache keys use `method|path|sortedQuery|bodyHash|whitelistedHeaders` and ignore volatile headers.
 - Cache stores successful GET responses only and never stores error responses.
 
 ## Compatibility

@@ -107,4 +107,27 @@ describe("cache", () => {
 
     expect(calls).toBe(1);
   });
+
+  it("allows overriding cache-key header whitelist from client options", async () => {
+    let calls = 0;
+    const client = new BrawlStarsClient({
+      token: "token",
+      retries: 1,
+      cache: true,
+      cacheKeyHeaders: [],
+      fetch: async () => {
+        calls += 1;
+        return jsonResponse(makePlayer());
+      },
+    });
+
+    await client.players.get("#PLAYER", {
+      headers: { "Accept-Language": "en-US" },
+    });
+    await client.players.get("#PLAYER", {
+      headers: { "Accept-Language": "fr-FR" },
+    });
+
+    expect(calls).toBe(1);
+  });
 });

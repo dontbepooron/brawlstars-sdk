@@ -46,13 +46,16 @@
     "bench:smoke": "node benchmarks/local-bench.mjs --smoke",
     "pack:check": "npm_config_cache=.npm-cache npm pack --dry-run --json | node scripts/validate-pack-json.mjs",
     "verify:api": "node scripts/verify-api.mjs",
+    "verify:api:report": "node scripts/verify-api.mjs --doc \"./Brawl Stars API.txt\" --output reports/verify-api.json",
     "audit:prod": "npm audit --omit=dev",
     "audit:fix": "npm audit fix --omit=dev",
-    "prepublish:verify": "npm run lint && npm run typecheck && npm run test && npm run test:integration && npm run verify:api && npm run build && npm run pack:check",
+    "scan:secrets": "bash scripts/scan-secrets.sh",
+    "report:test-summary": "mkdir -p reports && { npm test; npm run test:integration; } | tee reports/test-summary.txt",
+    "prepublish:verify": "npm run lint && npm run typecheck && npm run scan:secrets && npm run test && npm run test:integration && npm run verify:api -- \"./Brawl Stars API.txt\" && npm run build && npm run pack:check && npm run audit:prod",
     "prepublishOnly": "npm run prepublish:verify",
     "format": "prettier --write .",
     "clean": "rm -rf dist coverage",
-    "validate": "npm run lint && npm run typecheck && npm run test && npm run test:integration && npm run test:coverage && npm run verify:api && npm run build && npm run test:consumer && npm run pack:check"
+    "validate": "npm run lint && npm run typecheck && npm run scan:secrets && npm run test && npm run test:integration && npm run test:coverage && npm run verify:api -- \"./Brawl Stars API.txt\" && npm run build && npm run test:consumer && npm run pack:check"
   },
   "devDependencies": {
     "@types/node": "^20.19.24",

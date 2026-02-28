@@ -163,6 +163,7 @@ export interface BrawlStarsClientOptions {
   observability?: ObservabilityOptions | undefined;
   fetch?: typeof fetch | undefined;
   logger?: ClientLogger | undefined;
+  cacheKeyHeaders?: ReadonlyArray<string> | undefined;
 }
 
 /**

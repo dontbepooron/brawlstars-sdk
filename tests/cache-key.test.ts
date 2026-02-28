@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createCacheKey } from "../src/utils/cache-key.js";
+import { createCacheKey, DEFAULT_CACHE_HEADER_WHITELIST } from "../src/utils/cache-key.js";
 
 describe("createCacheKey", () => {
   it("ignores volatile headers by default", () => {
@@ -11,6 +11,7 @@ describe("createCacheKey", () => {
         "x-request-id": "abc",
         date: "yesterday",
         traceparent: "trace-a",
+        "user-agent": "agent-a",
       },
     });
 
@@ -21,8 +22,34 @@ describe("createCacheKey", () => {
         "x-request-id": "def",
         date: "today",
         traceparent: "trace-b",
+        "user-agent": "agent-b",
       },
     });
+
+    expect(first).toBe(second);
+  });
+
+  it("normalizes header casing for whitelisted headers", () => {
+    const first = createCacheKey(
+      {
+        method: "GET",
+        url: "https://api.brawlstars.com/v1/players/%232ABC",
+        headers: {
+          "Accept-Language": "en-US",
+        },
+      },
+      ["accept-language"],
+    );
+    const second = createCacheKey(
+      {
+        method: "GET",
+        url: "https://api.brawlstars.com/v1/players/%232ABC",
+        headers: {
+          "accept-language": "en-US",
+        },
+      },
+      ["accept-language"],
+    );
 
     expect(first).toBe(second);
   });
@@ -85,5 +112,9 @@ describe("createCacheKey", () => {
 
     expect(first).toBe(second);
     expect(first).not.toBe(third);
+  });
+
+  it("uses only default whitelisted headers unless overridden", () => {
+    expect(DEFAULT_CACHE_HEADER_WHITELIST).toEqual(["accept-language"]);
   });
 });

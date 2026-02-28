@@ -5,7 +5,18 @@ import { Buffer } from "node:buffer";
 import nock from "nock";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ApiError, BrawlStarsClient, RateLimitError } from "../src/index.js";
+import {
+  ApiError,
+  BrawlStarsClient,
+  RateLimitError,
+  ResponseValidationError,
+} from "../src/index.js";
+import {
+  makeBrawler,
+  makeClub,
+  makePlayer,
+  makePlayerRanking,
+} from "./fixtures.js";
 
 function createNodeFetch(): typeof fetch {
   return async (input, init) => {
@@ -86,24 +97,7 @@ describe("integration (nock)", () => {
   it("fetches player profile over mocked HTTP transport", async () => {
     nock("https://api.brawlstars.com")
       .get("/v1/players/%232ABC")
-      .reply(200, {
-        tag: "#2ABC",
-        name: "Player",
-        nameColor: "0xffffffff",
-        icon: { id: 1 },
-        trophies: 1,
-        highestTrophies: 1,
-        totalPrestigeLevel: 0,
-        expLevel: 1,
-        expPoints: 0,
-        soloVictories: 0,
-        duoVictories: 0,
-        bestRoboRumbleTime: 0,
-        bestTimeAsBigBrawler: 0,
-        isQualifiedFromChampionshipChallenge: false,
-        brawlers: [],
-        "3vs3Victories": 0,
-      });
+      .reply(200, makePlayer({ tag: "#2ABC" }));
 
     const client = new BrawlStarsClient({
       token: "token",
@@ -145,24 +139,7 @@ describe("integration (nock)", () => {
       .get("/v1/players/%232ABC")
       .reply(429, { reason: "ratelimit" }, { "Retry-After": "0" })
       .get("/v1/players/%232ABC")
-      .reply(200, {
-        tag: "#2ABC",
-        name: "Player",
-        nameColor: "0xffffffff",
-        icon: { id: 1 },
-        trophies: 1,
-        highestTrophies: 1,
-        totalPrestigeLevel: 0,
-        expLevel: 1,
-        expPoints: 0,
-        soloVictories: 0,
-        duoVictories: 0,
-        bestRoboRumbleTime: 0,
-        bestTimeAsBigBrawler: 0,
-        isQualifiedFromChampionshipChallenge: false,
-        brawlers: [],
-        "3vs3Victories": 0,
-      });
+      .reply(200, makePlayer({ tag: "#2ABC" }));
 
     const client = new BrawlStarsClient({
       token: "token",
@@ -195,5 +172,67 @@ describe("integration (nock)", () => {
     });
 
     await expect(client.players.get("#2ABC")).rejects.toBeInstanceOf(RateLimitError);
+  });
+
+  it("supports clubs, brawlers, and rankings endpoints over mocked HTTP transport", async () => {
+    nock("https://api.brawlstars.com")
+      .get("/v1/clubs/%232CLUB")
+      .reply(200, makeClub({ tag: "#2CLUB" }))
+      .get("/v1/brawlers")
+      .reply(200, [makeBrawler()])
+      .get("/v1/rankings/global/players")
+      .query({ limit: "1" })
+      .reply(200, [makePlayerRanking()]);
+
+    const client = new BrawlStarsClient({
+      token: "token",
+      fetch: createNodeFetch(),
+      validation: "strict",
+      retries: 1,
+    });
+
+    const club = await client.clubs.get("#2CLUB");
+    const brawlers = await client.brawlers.list();
+    const rankings = await client.rankings.getPlayers("global", { limit: 1 });
+
+    expect(club.tag).toBe("#2CLUB");
+    expect(brawlers.items.length).toBe(1);
+    expect(rankings.items.length).toBe(1);
+  });
+
+  it("throws ResponseValidationError in strict mode for malformed payload", async () => {
+    nock("https://api.brawlstars.com")
+      .get("/v1/players/%232ABC")
+      .reply(200, { invalid: true });
+
+    const client = new BrawlStarsClient({
+      token: "token",
+      fetch: createNodeFetch(),
+      validation: "strict",
+      retries: 1,
+    });
+
+    await expect(client.players.get("#2ABC")).rejects.toBeInstanceOf(ResponseValidationError);
+  });
+
+  it("uses cache for idempotent GET responses when enabled", async () => {
+    nock("https://api.brawlstars.com")
+      .get("/v1/players/%232ABC")
+      .once()
+      .reply(200, makePlayer({ tag: "#2ABC" }));
+
+    const client = new BrawlStarsClient({
+      token: "token",
+      fetch: createNodeFetch(),
+      validation: "strict",
+      retries: 1,
+      cache: true,
+    });
+
+    const first = await client.players.get("#2ABC");
+    const second = await client.players.get("#2ABC");
+
+    expect(first.tag).toBe("#2ABC");
+    expect(second.tag).toBe("#2ABC");
   });
 });

@@ -32,17 +32,26 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Secret Scan
+        run: npm run scan:secrets
+
       - name: Test
         run: npm test
 
       - name: Integration Tests
         run: npm run test:integration
 
+      - name: Verify API Parity
+        run: npm run verify:api -- "./Brawl Stars API.txt"
+
       - name: Test Coverage
         run: npm run test:coverage
 
       - name: Build
         run: npm run build
+
+      - name: Pack Check
+        run: npm run pack:check
 
       - name: Consumer Test
         run: npm run test:consumer

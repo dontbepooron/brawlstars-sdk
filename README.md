@@ -10,9 +10,13 @@ npm install @dontbepooron/brawlstars-client
 
 ## Quickstart
 
+```bash
+export BRAWLSTARS_API_TOKEN="your-token"
+```
+
 ```ts
 import { BrawlStarsClient } from "@dontbepooron/brawlstars-client";
-const client = new BrawlStarsClient({ token: process.env.BRAWLSTARS_TOKEN! });
+const client = new BrawlStarsClient({ token: process.env.BRAWLSTARS_API_TOKEN! });
 const player = await client.players.get("#2ABC");
 ```
 
@@ -21,7 +25,7 @@ const player = await client.players.get("#2ABC");
 ```ts
 import { BrawlStarsClient } from "@dontbepooron/brawlstars-client";
 
-const client = new BrawlStarsClient({ token: process.env.BRAWLSTARS_TOKEN! });
+const client = new BrawlStarsClient({ token: process.env.BRAWLSTARS_API_TOKEN! });
 
 const player = await client.players.get("#2ABC");
 const club = await client.clubs.get("#2XYZ");
@@ -55,6 +59,7 @@ new BrawlStarsClient({
   retries?: number | Partial<RetryOptions>,
   concurrencyLimit?: number,
   cache?: boolean | CacheOptions,
+  cacheKeyHeaders?: readonly string[],
   validation?: "off" | "warn" | "strict",
   logger?: { warn: (...args: unknown[]) => void; error?: (...args: unknown[]) => void; info?: (...args: unknown[]) => void },
   hooks?: ClientHooks,
@@ -68,6 +73,8 @@ new BrawlStarsClient({
 - `off`: no runtime validation (fastest)
 - `warn` (default): validates responses; on mismatch calls `logger.warn` and returns raw payload
 - `strict`: validates responses and throws `ResponseValidationError` on mismatch
+
+Detailed semantics are documented in [docs/VALIDATION.md](./docs/VALIDATION.md).
 
 Per-request overrides:
 
@@ -128,8 +135,10 @@ const client = new BrawlStarsClient({
 
 - caches successful `GET` responses only
 - never caches error responses
-- cache key is stable: method + URL + sorted query + whitelisted headers only
-- volatile headers (e.g. `x-request-id`, `date`, `traceparent`) do not affect key
+- cache key format: `method|path|sortedQuery|bodyHash|whitelistedHeaders`
+- default cache-key header whitelist: `accept-language`
+- volatile headers (e.g. `authorization`, `x-request-id`, `date`, `traceparent`, `user-agent`) do not affect key
+- whitelist is configurable via `cacheKeyHeaders`
 
 ```ts
 client.invalidateCache("players.get");
@@ -145,12 +154,22 @@ npm test
 npm run test:integration
 npm run test:coverage
 npm run verify:api
+npm run verify:api -- "./Brawl Stars API.txt"
+npm run verify:api:report
 npm run build
 npm run pack:check
+npm run scan:secrets
 npm run prepublish:verify
 ```
 
-`verify:api` compares key TypeScript models against the provided API reference file (`Brawl Stars API.txt`).
+`verify:api` compares key TypeScript models against the provided API reference file (`Brawl Stars API.txt`) and prints JSON:
+
+```json
+{"missingInTs":[],"extraInTs":[]}
+```
+
+`verify:api:report` writes proof output to `reports/verify-api.json`.
+
 You can provide a custom document path:
 
 ```bash
@@ -164,10 +183,10 @@ npm run verify:api -- ./Brawl\ Stars\ API.txt
 GitHub Actions runs:
 - lint
 - typecheck
+- verify-api
 - unit tests
 - integration tests (mocked)
-- coverage
-- build
+- pack check
 
 `tests/integration.live.test.ts` is optional and only runs when `BRAWLSTARS_TOKEN` is set.
 
@@ -184,3 +203,11 @@ See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 ## Security
 
 See [docs/SECURITY.md](./docs/SECURITY.md).
+
+## API Verification
+
+See [docs/VERIFY_API_RUN.md](./docs/VERIFY_API_RUN.md).
+
+## Audit
+
+See [docs/AUDIT.md](./docs/AUDIT.md).

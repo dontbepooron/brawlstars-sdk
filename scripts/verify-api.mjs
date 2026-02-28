@@ -87,24 +87,32 @@ function collectTsInterfaceFields(sourceCode, interfaceName) {
   return [...fields].sort((left, right) => left.localeCompare(right));
 }
 
-export function verifyApi({
-  cwd = process.cwd(),
-  warnOnly = false,
-  explicitDocPath,
-} = {}) {
-  const docCandidates = explicitDocPath
+function resolveDocPath(cwd, explicitDocPath) {
+  const candidates = explicitDocPath
     ? [path.resolve(cwd, explicitDocPath)]
     : [
       path.resolve(cwd, "Brawl Stars API.txt"),
       path.resolve(cwd, "../Brawl Stars API.txt"),
     ];
 
-  const docPath = docCandidates.find((candidate) => fs.existsSync(candidate));
+  return candidates.find((candidate) => fs.existsSync(candidate));
+}
+
+export function verifyApi({
+  cwd = process.cwd(),
+  warnOnly = false,
+  explicitDocPath,
+} = {}) {
+  const docPath = resolveDocPath(cwd, explicitDocPath);
   if (!docPath) {
     return {
       ok: false,
-      reportText: "Unable to locate `Brawl Stars API.txt` for verification.",
+      docPath: explicitDocPath ? path.resolve(cwd, explicitDocPath) : null,
+      missingInTs: [],
+      extraInTs: [],
+      byModel: [],
       divergenceCount: 1,
+      error: "Unable to locate `Brawl Stars API.txt` for verification.",
     };
   }
 
@@ -112,7 +120,7 @@ export function verifyApi({
   const typesPath = path.resolve(cwd, "src/types/api.ts");
   const tsTypes = fs.readFileSync(typesPath, "utf8");
 
-  const report = MODELS.map((model) => {
+  const byModel = MODELS.map((model) => {
     const docFields = collectDocFields(apiDoc, model.docModel);
     const tsFields = collectTsInterfaceFields(tsTypes, model.tsInterface);
 
@@ -120,63 +128,97 @@ export function verifyApi({
     const tsSet = new Set(tsFields);
 
     const missingInTs = docFields.filter((field) => !tsSet.has(field));
-    const missingInDoc = tsFields.filter((field) => !docSet.has(field));
+    const extraInTs = tsFields.filter((field) => !docSet.has(field));
 
     return {
       model: model.docModel,
       missingInTs,
-      missingInDoc,
+      extraInTs,
     };
   });
 
-  let divergenceCount = 0;
-  const lines = [`API verification report (${path.relative(cwd, docPath)}):`];
-  for (const entry of report) {
-    const entryDivergences = entry.missingInTs.length + entry.missingInDoc.length;
-    divergenceCount += entryDivergences;
-    lines.push(`- ${entry.model}`);
-    lines.push(
-      `  missing in TS: ${entry.missingInTs.length > 0 ? entry.missingInTs.join(", ") : "none"}`,
-    );
-    lines.push(
-      `  missing in doc: ${entry.missingInDoc.length > 0 ? entry.missingInDoc.join(", ") : "none"}`,
-    );
-  }
+  const missingInTs = byModel.flatMap((entry) => entry.missingInTs.map((field) => `${entry.model}.${field}`));
+  const extraInTs = byModel.flatMap((entry) => entry.extraInTs.map((field) => `${entry.model}.${field}`));
+  const divergenceCount = missingInTs.length + extraInTs.length;
 
-  if (divergenceCount === 0) {
-    lines.push("No divergences found.");
-  } else {
-    lines.push(`Detected ${divergenceCount} field divergences between API doc and TypeScript models.`);
-  }
-
-  const ok = divergenceCount === 0 || warnOnly;
   return {
-    ok,
-    reportText: lines.join("\n"),
+    ok: divergenceCount === 0 || warnOnly,
+    docPath: path.relative(cwd, docPath),
+    missingInTs,
+    extraInTs,
+    byModel,
     divergenceCount,
   };
 }
 
+function parseCliArgs(argv) {
+  const args = argv.slice(2);
+  let warnOnly = false;
+  let explicitDocPath;
+  let outputPath;
+  let positionalDocPath;
+
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg === "--warn") {
+      warnOnly = true;
+      continue;
+    }
+
+    if (arg === "--doc") {
+      explicitDocPath = args[index + 1];
+      index += 1;
+      continue;
+    }
+
+    if (arg === "--output") {
+      outputPath = args[index + 1];
+      index += 1;
+      continue;
+    }
+
+    if (arg.startsWith("--")) {
+      continue;
+    }
+
+    if (!positionalDocPath) {
+      positionalDocPath = arg;
+    }
+  }
+
+  return {
+    warnOnly,
+    explicitDocPath: explicitDocPath ?? positionalDocPath,
+    outputPath,
+  };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const warnOnly = process.argv.includes("--warn");
-  const docArgIndex = process.argv.indexOf("--doc");
-  const explicitDocPathFromFlag = docArgIndex >= 0 ? process.argv[docArgIndex + 1] : undefined;
-  const positionalArg = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
-  const explicitDocPath = explicitDocPathFromFlag ?? positionalArg;
+  const { warnOnly, explicitDocPath, outputPath } = parseCliArgs(process.argv);
   const result = verifyApi({
     warnOnly,
     explicitDocPath,
   });
 
-  if (result.ok) {
-    if (result.divergenceCount > 0) {
-      console.warn(result.reportText);
-    } else {
-      console.log(result.reportText);
-    }
-    process.exit(0);
+  const printable = JSON.stringify(
+    {
+      missingInTs: result.missingInTs,
+      extraInTs: result.extraInTs,
+      byModel: result.byModel,
+      docPath: result.docPath,
+      divergenceCount: result.divergenceCount,
+      error: result.error,
+    },
+    null,
+    2,
+  );
+
+  if (outputPath) {
+    const resolvedOutputPath = path.resolve(process.cwd(), outputPath);
+    fs.mkdirSync(path.dirname(resolvedOutputPath), { recursive: true });
+    fs.writeFileSync(resolvedOutputPath, `${printable}\n`, "utf8");
   }
 
-  console.error(result.reportText);
-  process.exit(1);
+  process.stdout.write(`${printable}\n`);
+  process.exit(result.ok ? 0 : 1);
 }

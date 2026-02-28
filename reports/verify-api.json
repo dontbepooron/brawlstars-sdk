@@ -1,0 +1,33 @@
+{
+  "missingInTs": [],
+  "extraInTs": [],
+  "byModel": [
+    {
+      "model": "Player",
+      "missingInTs": [],
+      "extraInTs": []
+    },
+    {
+      "model": "Club",
+      "missingInTs": [],
+      "extraInTs": []
+    },
+    {
+      "model": "Brawler",
+      "missingInTs": [],
+      "extraInTs": []
+    },
+    {
+      "model": "ClubRanking",
+      "missingInTs": [],
+      "extraInTs": []
+    },
+    {
+      "model": "PlayerRanking",
+      "missingInTs": [],
+      "extraInTs": []
+    }
+  ],
+  "docPath": "Brawl Stars API.txt",
+  "divergenceCount": 0
+}

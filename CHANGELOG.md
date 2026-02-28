@@ -12,6 +12,8 @@ All notable changes to this project are documented in this file.
 - Integration test suite with mocked HTTP API scenarios (`test:integration`).
 - API parity script: `npm run verify:api`.
 - `CHANGES.md` update log.
+- Security scanner script: `npm run scan:secrets`.
+- Verification report output: `npm run verify:api:report` (`reports/verify-api.json`).
 
 ### Changed
 
@@ -19,7 +21,8 @@ All notable changes to this project are documented in this file.
 - Validation `warn` mode now uses configurable `logger.warn`.
 - Error metadata now includes `headers`, `retryAfter` (seconds), and `request` metadata.
 - Retry logic now consumes normalized `Retry-After` and `x-ratelimit-*` header variants.
-- Cache key generation now uses stable `method|path|sortedQuery|whitelistedHeaders|body`.
+- Cache key generation now uses stable `method|path|sortedQuery|bodyHash|whitelistedHeaders`.
+- Cache-key whitelist is configurable through `cacheKeyHeaders`.
 - CI now runs integration tests in addition to unit tests.
 - CI and release workflows now use `npm ci`.
 
