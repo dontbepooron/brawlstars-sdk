@@ -1,8 +1,16 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 describe("verify-api exhaustive", () => {
   it("returns no divergences in --all-models mode", async () => {
     const scriptPath = "../scripts/verify-api.mjs";
+    const cwd = process.cwd();
+    const preferredDocPath = path.resolve(cwd, "api-spec.txt");
+    const fixtureDocPath = path.resolve(cwd, "tests/fixtures/api-spec.fixture.txt");
+    const docPath = fs.existsSync(preferredDocPath) ? preferredDocPath : fixtureDocPath;
+
     const module = (await import(scriptPath)) as {
       verifyApi: (options: {
         cwd?: string;
@@ -17,8 +25,8 @@ describe("verify-api exhaustive", () => {
     };
 
     const result = module.verifyApi({
-      cwd: process.cwd(),
-      explicitDocPath: "./api-spec.txt",
+      cwd,
+      explicitDocPath: docPath,
       allModels: true,
     });
 
