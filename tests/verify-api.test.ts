@@ -29,6 +29,40 @@ describe("verify-api script", () => {
     expect(result.extraInTs).toEqual([]);
   });
 
+  it("falls back to fixture when explicit api-spec path is missing", async () => {
+    const scriptPath = "../scripts/verify-api.mjs";
+    const module = (await import(scriptPath)) as {
+      verifyApi: (options: {
+        cwd?: string;
+        warnOnly?: boolean;
+        explicitDocPath?: string;
+        allModels?: boolean;
+      }) => {
+        ok: boolean;
+        missingInTs: string[];
+        extraInTs: string[];
+        matched: string[];
+        errors: string[];
+        warnings: string[];
+        docPath: string | null;
+      };
+    };
+
+    const result = module.verifyApi({
+      cwd: process.cwd(),
+      explicitDocPath: "./api-spec.txt",
+      allModels: true,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(result.missingInTs).toEqual([]);
+    expect(result.extraInTs).toEqual([]);
+    expect(result.matched.length).toBeGreaterThan(0);
+    expect(result.docPath).toBe("tests/fixtures/api-spec.fixture.txt");
+    expect(result.warnings.some((warning) => warning.includes("fallback"))).toBe(true);
+  });
+
   it("returns a failure report when the doc path cannot be resolved", async () => {
     const scriptPath = "../scripts/verify-api.mjs";
     const module = (await import(scriptPath)) as {

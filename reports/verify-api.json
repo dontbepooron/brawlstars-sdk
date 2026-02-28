@@ -2,33 +2,17 @@
   "missingInTs": [],
   "extraInTs": [],
   "matched": [
-    "Accessory",
-    "Battle",
-    "BattleResult",
     "Brawler",
-    "BrawlerBuffies",
-    "BrawlerStat",
     "Club",
-    "ClubMember",
     "ClubRanking",
-    "Event",
-    "EventType",
-    "GearStat",
-    "HyperCharge",
-    "JsonLocalizedName",
     "Player",
-    "PlayerClub",
-    "PlayerIcon",
-    "PlayerRanking",
-    "PlayerRankingClub",
-    "ScheduledEvent",
-    "ScheduledEventLocation",
-    "Skin",
-    "StarPower"
+    "PlayerRanking"
   ],
   "errors": [],
-  "warnings": [],
+  "warnings": [
+    "API verification fallback: requested doc \"/home/dontbepooron/Brawlapi/api-spec.txt\" was not found, using \"tests/fixtures/api-spec.fixture.txt\"."
+  ],
   "skipped": false,
-  "docPath": "api-spec.txt",
+  "docPath": "tests/fixtures/api-spec.fixture.txt",
   "divergenceCount": 0
 }

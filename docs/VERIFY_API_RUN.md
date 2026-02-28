@@ -2,6 +2,8 @@
 
 `verify-api` compares TypeScript models against `api-spec.txt`.
 
+If `api-spec.txt` is missing, the command falls back to `tests/fixtures/api-spec.fixture.txt` and prints a warning.
+
 ## Commands
 
 ```bash
@@ -34,7 +36,7 @@ The script prints JSON and exits with code `0` when there are no divergences.
 {
   "missingInTs": [],
   "extraInTs": [],
-  "matched": [],
+  "matched": ["Player", "Club", "Brawler", "..."],
   "errors": []
 }
 ```

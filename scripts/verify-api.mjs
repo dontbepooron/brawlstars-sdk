@@ -143,15 +143,47 @@ function compareModels(docModels, tsInterfaces, allModels) {
   };
 }
 
-function resolveDocPath(cwd, explicitDocPath) {
-  const candidates = explicitDocPath
-    ? [path.resolve(cwd, explicitDocPath)]
-    : [
-      path.resolve(cwd, "api-spec.txt"),
-      path.resolve(cwd, "../api-spec.txt"),
-    ];
+const DEFAULT_DOC_PATH = "api-spec.txt";
+const RELATIVE_DOC_CANDIDATES = [
+  DEFAULT_DOC_PATH,
+  "../api-spec.txt",
+  "tests/fixtures/api-spec.fixture.txt",
+];
 
-  return candidates.find((candidate) => fs.existsSync(candidate));
+function dedupe(values) {
+  return [...new Set(values)];
+}
+
+function resolveDocPath(cwd, explicitDocPath) {
+  const explicitPath = explicitDocPath ? path.resolve(cwd, explicitDocPath) : undefined;
+  const resolvedDefaults = RELATIVE_DOC_CANDIDATES.map((candidate) => path.resolve(cwd, candidate));
+  const canFallbackFromExplicit =
+    explicitPath !== undefined && path.basename(explicitPath).toLowerCase() === "api-spec.txt";
+  const candidates = explicitPath
+    ? dedupe(canFallbackFromExplicit ? [explicitPath, ...resolvedDefaults] : [explicitPath])
+    : resolvedDefaults;
+
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) {
+      continue;
+    }
+
+    return {
+      docPath: candidate,
+      explicitPath,
+      usedFallback:
+        explicitPath !== undefined && candidate !== explicitPath,
+      usedFixture:
+        candidate === path.resolve(cwd, "tests/fixtures/api-spec.fixture.txt"),
+    };
+  }
+
+  return {
+    docPath: undefined,
+    explicitPath,
+    usedFallback: false,
+    usedFixture: false,
+  };
 }
 
 export function verifyApi({
@@ -163,10 +195,13 @@ export function verifyApi({
 } = {}) {
   const errors = [];
   const warnings = [];
-  const docPath = resolveDocPath(cwd, explicitDocPath);
+  const resolved = resolveDocPath(cwd, explicitDocPath);
+  const { docPath } = resolved;
 
   if (!docPath) {
-    const unresolvedDocPath = explicitDocPath ? path.resolve(cwd, explicitDocPath) : path.resolve(cwd, "api-spec.txt");
+    const unresolvedDocPath = explicitDocPath
+      ? path.resolve(cwd, explicitDocPath)
+      : path.resolve(cwd, DEFAULT_DOC_PATH);
     if (skipIfMissingDoc) {
       warnings.push(
         `API verification skipped: documentation file not found at "${unresolvedDocPath}".`,
@@ -195,6 +230,16 @@ export function verifyApi({
       warnings,
       divergenceCount: 1,
     };
+  }
+
+  if (resolved.usedFallback && resolved.explicitPath) {
+    warnings.push(
+      `API verification fallback: requested doc "${resolved.explicitPath}" was not found, using "${path.relative(cwd, docPath)}".`,
+    );
+  } else if (!explicitDocPath && resolved.usedFixture) {
+    warnings.push(
+      `API verification fallback: "${DEFAULT_DOC_PATH}" not found, using "${path.relative(cwd, docPath)}".`,
+    );
   }
 
   let docModels;

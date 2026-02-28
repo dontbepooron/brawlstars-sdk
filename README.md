@@ -169,6 +169,8 @@ npm run prepublish:verify
 
 `verify:api:report` writes proof output to `reports/verify-api.json`.
 
+If `api-spec.txt` is not present, the script falls back to `tests/fixtures/api-spec.fixture.txt` and emits a warning.
+
 You can provide a custom document path:
 
 ```bash

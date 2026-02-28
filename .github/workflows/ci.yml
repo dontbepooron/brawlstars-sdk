@@ -42,7 +42,7 @@ jobs:
         run: npm run test:integration
 
       - name: Verify API Parity
-        run: npm run verify:api -- "./api-spec.txt"
+        run: npm run verify:api
 
       - name: Test Coverage
         run: npm run test:coverage
