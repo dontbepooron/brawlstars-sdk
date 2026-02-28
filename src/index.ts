@@ -11,8 +11,14 @@ export {
   TimeoutError,
 } from "./errors/api-errors.js";
 
-export type { ApiErrorMetadata } from "./errors/api-errors.js";
+export type {
+  ApiErrorMetadata,
+  ApiErrorRequest,
+  ResponseValidationMetadata,
+} from "./errors/api-errors.js";
 
 export { createPromClientAdapter } from "./observability/prom-client-adapter.js";
+export { encodeTag } from "./utils/tag.js";
+export type { EncodeTagOptions } from "./utils/tag.js";
 
 export type * from "./types/index.js";

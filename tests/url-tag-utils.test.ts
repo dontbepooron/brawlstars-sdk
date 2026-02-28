@@ -7,6 +7,7 @@ describe("url and tag utils", () => {
   it("encodes tags", () => {
     expect(encodeTag("2abc")).toBe("%232ABC");
     expect(encodeTag("#2abc")).toBe("%232ABC");
+    expect(encodeTag(" 2a bc ", { uppercase: false })).toBe("%232abc");
   });
 
   it("builds URLs with query params", () => {
