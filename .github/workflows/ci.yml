@@ -79,7 +79,7 @@ jobs:
             "reports/ci-artifacts.txt" > reports/ci-artifacts.txt
 
       - name: Upload Reports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-node-${{ matrix.node-version }}
           path: |
